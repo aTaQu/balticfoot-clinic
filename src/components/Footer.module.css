@@ -114,6 +114,12 @@
 }
 .footerPrivacy:hover { color: var(--sand); }
 
+.footerCredit {
+  text-decoration: underline;
+  transition: color 0.2s;
+}
+.footerCredit:hover { color: var(--sand); }
+
 @media (max-width: 900px) {
   .footerGrid { grid-template-columns: 1fr 1fr; }
   .footerGrid > .footerCol:first-child { grid-column: 1 / -1; }

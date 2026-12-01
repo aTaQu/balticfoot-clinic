@@ -115,7 +115,10 @@ export default function Footer({ phone, email, address, workingHoursStart, worki
         <div className={styles.footerBottom}>
           <span>© {new Date().getFullYear()} Baltic Foot. Visos teisės saugomos.</span>
           <Link href="/privatumo-politika" className={styles.footerPrivacy}>Privatumo politika</Link>
-          <span>Sukurta su rūpestingumu</span>
+          <span>
+            Svetainę sukūrė{' '}
+            <a href="https://margis-web.de/" className={styles.footerCredit}>Margis Webdesign</a>
+          </span>
         </div>
       </div>
     </footer>
