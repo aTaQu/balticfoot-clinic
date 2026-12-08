@@ -2,6 +2,7 @@ import type { Payload } from 'payload'
 import { formatDateLT } from './format'
 import { sendEmail } from './notifications/email'
 import type { Service } from '../../payload-types'
+import { resolveProfile, type ClinicProfile } from './profile'
 
 export type RemindersResult = { sent: number; failed: number }
 
@@ -31,7 +32,15 @@ export function getTomorrowVilnius(): string {
   return `${ty}-${tm}-${td}`
 }
 
-export async function sendReminders(payload: Payload, tomorrow?: string): Promise<RemindersResult> {
+export async function sendReminders(
+  payload: Payload,
+  tomorrow?: string,
+  // Threaded for the profile-driven reminder ladder (ticket #21): the SMS rung
+  // is gated on `profile.sms`. T1 adds no SMS branch — `siauliai` (sms:false,
+  // the default) keeps today's email-only path byte-for-byte.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  profile: ClinicProfile = resolveProfile(),
+): Promise<RemindersResult> {
   const date = tomorrow ?? getTomorrowVilnius()
 
   // Payload stores date as ISO timestamp at midnight UTC; query with equals on date string

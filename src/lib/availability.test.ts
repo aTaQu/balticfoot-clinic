@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest'
 import { getPayload, type Payload } from 'payload'
 import configPromise from '@payload-config'
 import { getAvailability, getAvailableDates } from './availability'
+import { profiles } from './profile'
 
 // Dates far in the future to avoid conflicts with real bookings.
 // Calculated at module load so tests are deterministic.
@@ -214,6 +215,16 @@ describe('getAvailability', () => {
     expect('error' in result).toBe(true)
     if ('error' in result) expect(result.status).toBe(400)
   })
+
+  it('passing the siauliai profile yields slots identical to the default (invariant)', async () => {
+    // The Šiauliai-untouched invariant as a test obligation: an explicit
+    // siauliai profile must select exactly today's path.
+    await createWindow('14:00', '16:00')
+    await createBooking('14:30', SVC_30, 'confirmed')
+    const withProfile = await getAvailability(payload, MON, SVC_30, profiles.siauliai)
+    const withDefault = await getAvailability(payload, MON, SVC_30)
+    expect(withProfile).toEqual(withDefault)
+  })
 })
 
 describe('getAvailableDates', () => {
@@ -257,6 +268,13 @@ describe('getAvailableDates', () => {
     if ('error' in result) throw new Error(result.error)
 
     expect(result.dates).toEqual([SUN, MON].sort())
+  })
+
+  it('passing the siauliai profile yields dates identical to the default (invariant)', async () => {
+    await createWindow('10:00', '12:00') // MON
+    const withProfile = await getAvailableDates(payload, '2099-01-01', 14, SVC_30, profiles.siauliai)
+    const withDefault = await getAvailableDates(payload, '2099-01-01', 14, SVC_30)
+    expect(withProfile).toEqual(withDefault)
   })
 })
 

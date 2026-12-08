@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 import { sendReminders } from '@/lib/reminders'
+import { resolveProfile } from '@/lib/profile'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,7 +16,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   const payload = await getPayload({ config: configPromise })
-  const result = await sendReminders(payload)
+  const result = await sendReminders(payload, undefined, resolveProfile())
 
   return NextResponse.json(result)
 }

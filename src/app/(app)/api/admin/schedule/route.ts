@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 import { getSchedule } from '@/lib/schedule'
+import { resolveProfile } from '@/lib/profile'
 
 export const dynamic = 'force-dynamic'
 
@@ -25,7 +26,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: '"days" must be between 1 and 35' }, { status: 400 })
     }
 
-    const result = await getSchedule(payload, from, days)
+    const result = await getSchedule(payload, from, days, resolveProfile())
     return NextResponse.json(result, { status: 200 })
   } catch (err) {
     console.error('[admin/schedule] Unexpected error:', err)

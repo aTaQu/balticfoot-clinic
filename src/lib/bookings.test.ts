@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest'
 import { getPayload, type Payload } from 'payload'
 import configPromise from '@payload-config'
 import { createBooking } from './bookings'
+import { profiles } from './profile'
 
 // Monday in 2099 — guaranteed open day
 function nextWeekdayUTC(targetDay: number, fromISO = '2099-06-01'): string {
@@ -124,5 +125,17 @@ describe('createBooking', () => {
     const second = await createBooking(payload, VALID_INPUT)
     expect('error' in second).toBe(true)
     if ('error' in second) expect(second.status).toBe(409)
+  })
+
+  it('passing the siauliai profile creates a pending booking as the default path does (invariant)', async () => {
+    await createWindow()
+    const result = await createBooking(payload, VALID_INPUT, profiles.siauliai)
+    expect('error' in result).toBe(false)
+    if ('error' in result) return
+
+    expect(result.booking.serviceName).toBe('Įaugusio nago korekcija')
+    const found = await payload.findByID({ collection: 'bookings', id: result.booking.id })
+    expect(found.status).toBe('pending')
+    expect(found.gdprConsent).toBe(true)
   })
 })

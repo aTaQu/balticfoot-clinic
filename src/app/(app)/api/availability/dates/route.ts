@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 import { getAvailableDates } from '@/lib/availability'
+import { resolveProfile } from '@/lib/profile'
 
 export const dynamic = 'force-dynamic'
 
@@ -21,7 +22,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const payload = await getPayload({ config: configPromise })
-    const result = await getAvailableDates(payload, from, days, service)
+    const result = await getAvailableDates(payload, from, days, service, resolveProfile())
 
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: result.status })

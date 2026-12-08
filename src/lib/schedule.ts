@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 import type { Booking, Service, AvailabilityWindow } from '../../payload-types'
+import { resolveProfile, type ClinicProfile } from './profile'
 
 export interface ScheduledBooking {
   id: number
@@ -44,6 +45,11 @@ export async function getSchedule(
   payload: Payload,
   from: string,
   days: number,
+  // Threaded for the profile-driven dashboard (ticket #23). T1 is a
+  // behaviour-preserving prefactor: the windows-mode path (Šiauliai, the
+  // default) is byte-for-byte unchanged.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  profile: ClinicProfile = resolveProfile(),
 ): Promise<ScheduleResult> {
   const to = addDays(from, days)
 

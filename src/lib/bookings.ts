@@ -2,6 +2,7 @@ import type { Payload } from 'payload'
 import { getAvailability } from './availability'
 import { formatDateLT } from './format'
 import { sendEmail } from './notifications/email'
+import { resolveProfile, type ClinicProfile } from './profile'
 export interface CreateBookingInput {
   serviceSlug: string
   date: string         // YYYY-MM-DD
@@ -20,6 +21,11 @@ export type CreateBookingResult =
 export async function createBooking(
   payload: Payload,
   input: CreateBookingInput,
+  // Threaded for the profile-driven booking path (client find-or-create in
+  // ticket #24, etc.). In T1 it is passed straight through to the availability
+  // re-check so the race guard runs under the same profile; no behavioural
+  // branch is added, so `siauliai` (the default) is unchanged.
+  profile: ClinicProfile = resolveProfile(),
 ): Promise<CreateBookingResult> {
   const {
     serviceSlug, date, timeSlot,
@@ -42,7 +48,7 @@ export async function createBooking(
   const service = serviceResult.docs[0]
 
   // --- Re-check availability (race condition guard) ---
-  const availability = await getAvailability(payload, date, serviceSlug)
+  const availability = await getAvailability(payload, date, serviceSlug, profile)
   if ('error' in availability) {
     return { error: availability.error, status: availability.status as 400 | 404 }
   }

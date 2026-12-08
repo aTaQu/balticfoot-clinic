@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 import { parseTimeToMinutes } from './time'
+import { resolveProfile, type ClinicProfile } from './profile'
 
 export type Slot = { time: string; available: boolean }
 export type AvailabilityOk = { slots: Slot[] }
@@ -67,6 +68,11 @@ export async function getAvailability(
   payload: Payload,
   date: string,
   serviceSlug: string,
+  // Threaded for the profile-driven availability engine (ticket #16). T1 is a
+  // behaviour-preserving prefactor: the resolver still runs today's windows
+  // path, so `siauliai` (the default) is byte-for-byte unchanged.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  profile: ClinicProfile = resolveProfile(),
 ): Promise<AvailabilityResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date).getTime())) {
     return { error: 'Invalid date format. Use YYYY-MM-DD.', status: 400 }
@@ -134,6 +140,10 @@ export async function getAvailableDates(
   from: string,
   days: number,
   serviceSlug: string,
+  // Threaded for the profile-driven availability engine (ticket #16); see
+  // getAvailability. Unused in T1 — the Šiauliai windows path is unchanged.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  profile: ClinicProfile = resolveProfile(),
 ): Promise<AvailableDatesResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || isNaN(new Date(from).getTime())) {
     return { error: 'Invalid date format. Use YYYY-MM-DD.', status: 400 }

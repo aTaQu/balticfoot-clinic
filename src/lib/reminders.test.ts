@@ -3,6 +3,7 @@ import { getPayload, type Payload } from 'payload'
 import configPromise from '@payload-config'
 import { sendReminders } from './reminders'
 import * as emailMod from './notifications/email'
+import { profiles } from './profile'
 
 // Far-future date used as "tomorrow" in tests
 const TEST_TOMORROW = '2099-11-15'
@@ -89,5 +90,24 @@ describe('sendReminders', () => {
 
     expect(result.sent).toBe(0)
     expect(emailMod.sendEmail).not.toHaveBeenCalled()
+  })
+
+  it('passing the siauliai profile sends the email reminder exactly as the default (invariant)', async () => {
+    // siauliai has sms:false, so the ladder is email-only — byte-for-byte today's path.
+    const booking = await createBooking()
+    vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+
+    const result = await sendReminders(payload, TEST_TOMORROW, profiles.siauliai)
+
+    expect(result).toEqual({ sent: 1, failed: 0 })
+    expect(emailMod.sendEmail).toHaveBeenCalledWith(
+      'booking-reminder',
+      'reminder-test@example.com',
+      expect.objectContaining({ patientName: 'Test Reminder' }),
+    )
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const updated = await payload.findByID({ collection: 'bookings' as any, id: booking.id as number })
+    expect(updated.reminderSent).toBe(true)
   })
 })

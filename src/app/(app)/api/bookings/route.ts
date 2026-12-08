@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 import { createBooking } from '@/lib/bookings'
+import { resolveProfile } from '@/lib/profile'
 
 export const dynamic = 'force-dynamic'
 
@@ -40,7 +41,7 @@ export async function POST(request: NextRequest) {
       patientEmail: typeof patientEmail === 'string' ? patientEmail : '',
       patientNotes: typeof patientNotes === 'string' ? patientNotes : undefined,
       gdprConsent: Boolean(gdprConsent),
-    })
+    }, resolveProfile())
 
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: result.status })

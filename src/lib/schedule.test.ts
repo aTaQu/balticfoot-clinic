@@ -2,6 +2,7 @@ import { describe, it, expect, beforeAll, afterEach } from 'vitest'
 import { getPayload, type Payload } from 'payload'
 import configPromise from '@payload-config'
 import { getSchedule } from './schedule'
+import { profiles } from './profile'
 
 // Far-future dates to avoid conflicts with real clinic data
 const TEST_BASE = '2099-08-01' // a Friday — keeps tests predictable
@@ -201,5 +202,13 @@ describe('getSchedule', () => {
 
     expect(avResult.slots.length).toBeGreaterThan(0)
     expect(avResult.slots.some((s) => s.available)).toBe(true)
+  })
+
+  it('passing the siauliai profile yields a schedule identical to the default (invariant)', async () => {
+    await createConfirmedBooking(DATE_0, '10:00')
+    await createWindow(DATE_1, '09:00', '09:30')
+    const withProfile = await getSchedule(payload, DATE_0, 2, profiles.siauliai)
+    const withDefault = await getSchedule(payload, DATE_0, 2)
+    expect(withProfile).toEqual(withDefault)
   })
 })
