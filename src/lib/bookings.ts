@@ -1,5 +1,6 @@
 import type { Payload } from 'payload'
 import { getAvailability } from './availability'
+import { findOrCreateClientForBooking } from './clients'
 import { formatDateLT } from './format'
 import { sendEmail } from './notifications/email'
 import { resolveProfile, type ClinicProfile } from './profile'
@@ -68,6 +69,22 @@ export async function createBooking(
     return { error: 'This time slot is no longer available', status: 409 }
   }
 
+  // --- Find-or-create the directory client (Vilnius only, #24) ---
+  // Gated on `profile.clients`: under siauliai the clients collection is
+  // unregistered and this is skipped entirely, so the siauliai path below is
+  // byte-for-byte unchanged (no `client` key written). The booking keeps its own
+  // frozen patient* snapshot; linking never mutates the matched client.
+  const clientData = profile.clients
+    ? await (async () => {
+        const clientId = await findOrCreateClientForBooking(payload, {
+          name: patientName,
+          phone: patientPhone,
+          email: patientEmail,
+        })
+        return clientId != null ? { client: clientId } : {}
+      })()
+    : {}
+
   // --- Create booking ---
   // `practitioner` is a Vilnius-only field (registered under multiPractitioner);
   // only write it on a clinic that has it, so the siauliai create is unchanged.
@@ -87,6 +104,7 @@ export async function createBooking(
       gdprConsent: true,
       reminderSent: false,
       ...practitionerData,
+      ...clientData,
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
     } as any,
   })

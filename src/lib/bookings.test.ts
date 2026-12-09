@@ -138,4 +138,26 @@ describe('createBooking', () => {
     expect(found.status).toBe('pending')
     expect(found.gdprConsent).toBe(true)
   })
+
+  // Šiauliai invariant for the client directory (#24): under siauliai the
+  // clients collection is unregistered and createBooking never runs
+  // find-or-create — so no `client` is linked and the patient* snapshot is
+  // written verbatim, exactly as before this change.
+  it('under siauliai, createBooking links no client and keeps the patient snapshot verbatim', async () => {
+    expect(profiles.siauliai.clients).toBe(false)
+    expect(payload.config.collections.map((c) => c.slug)).not.toContain('clients')
+
+    await createWindow()
+    const result = await createBooking(payload, VALID_INPUT, profiles.siauliai)
+    expect('error' in result).toBe(false)
+    if ('error' in result) return
+
+    const found = await payload.findByID({ collection: 'bookings', id: result.booking.id })
+    // No directory link on a Šiauliai booking.
+    expect((found as { client?: unknown }).client ?? null).toBeNull()
+    // Patient fields are the frozen snapshot, as entered.
+    expect(found.patientName).toBe(VALID_INPUT.patientName)
+    expect(found.patientPhone).toBe(VALID_INPUT.patientPhone)
+    expect(found.patientEmail).toBe(VALID_INPUT.patientEmail)
+  })
 })

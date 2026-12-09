@@ -43,6 +43,24 @@ export const Bookings: CollectionConfig = {
           },
         ]
       : []),
+    // Vilnius-only: the client this booking belongs to (#24). Optional/nullable
+    // (#15 invariant) — null on every Šiauliai row. Registered only under
+    // `profile.clients`, so Šiauliai's Bookings config is unchanged. The
+    // patient* fields below stay a FROZEN snapshot as entered; this relation is
+    // the directory link, never a live source for them.
+    ...(profile.clients
+      ? [
+          {
+            name: 'client',
+            type: 'relationship' as const,
+            // 'clients' is a Vilnius-only collection; the generated
+            // CollectionSlug type (built under siauliai) omits it.
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            relationTo: 'clients' as any,
+            label: 'Pacientas (katalogas)',
+          },
+        ]
+      : []),
     {
       name: 'date',
       type: 'date',

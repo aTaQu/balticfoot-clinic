@@ -16,6 +16,7 @@ import { AuditLog } from './src/collections/AuditLog'
 import { Practitioners } from './src/collections/Practitioners'
 import { PractitionerSchedules } from './src/collections/PractitionerSchedules'
 import { PractitionerTimeOff } from './src/collections/PractitionerTimeOff'
+import { Clients } from './src/collections/Clients'
 import { ClinicSettings } from './src/globals/ClinicSettings'
 import { resolveProfile } from './src/lib/profile'
 
@@ -42,7 +43,7 @@ const collections = [
   AuditLog,
   ...(profile.multiPractitioner ? [Practitioners] : []),
   ...(profile.scheduleMode === 'grafikas' ? [PractitionerSchedules, PractitionerTimeOff] : []),
-  ...(profile.clients ? [] : []),
+  ...(profile.clients ? [Clients] : []),
 ]
 
 const configPromise = buildConfig({
