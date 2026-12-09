@@ -75,6 +75,8 @@ describe('createBooking', () => {
     const found = await payload.findByID({ collection: 'bookings', id: result.booking.id })
     expect(found.status).toBe('pending')
     expect(found.gdprConsent).toBe(true)
+    // Online path is stamped source=online and stays pending (unchanged by T7).
+    expect((found as { source?: string }).source).toBe('online')
   })
 
   it('missing gdprConsent returns 400', async () => {

@@ -96,6 +96,10 @@ export async function createBooking(
       service: service.id,
       date,
       timeSlot,
+      // Backend-derived origin (ticket #18). The online widget path is the only
+      // one that stamps 'online'; the Bookings beforeChange hook treats every
+      // other create as 'staff'. Keeps the online path pending + unchanged.
+      source: 'online',
       status: 'pending',
       patientName: patientName.trim(),
       patientPhone: patientPhone.trim(),

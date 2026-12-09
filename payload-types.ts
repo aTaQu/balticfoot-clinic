@@ -262,6 +262,14 @@ export interface Booking {
    */
   status: 'pending' | 'confirmed' | 'rejected' | 'cancelled';
   /**
+   * Automatiškai nustatoma: internetu — pacientas, registratūra — personalas.
+   */
+  source?: ('online' | 'staff') | null;
+  /**
+   * Neprivaloma. Jei nurodyta, pakeičia paslaugos standartinę trukmę.
+   */
+  durationOverride?: number | null;
+  /**
    * Privaloma, kai statusas "Atmesta"
    */
   rejectionReason?: string | null;
@@ -493,6 +501,8 @@ export interface BookingsSelect<T extends boolean = true> {
   timeSlot?: T;
   endTime?: T;
   status?: T;
+  source?: T;
+  durationOverride?: T;
   rejectionReason?: T;
   cancellationReason?: T;
   patientName?: T;

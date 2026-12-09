@@ -1,5 +1,12 @@
 import type { CollectionConfig } from 'payload'
 import { resolveProfile } from '../lib/profile'
+import { formatDateLT } from '../lib/format'
+import { sendEmail } from '../lib/notifications/email'
+import {
+  deriveBookingSource,
+  resolveStaffStatus,
+  shouldSendPatientConfirmation,
+} from '../lib/manualBooking'
 
 // Per-clinic profile, resolved once at module load (map #14 / ticket #15).
 // The `practitioner` relation below is a shared, nullable column (#15): its DB
@@ -95,7 +102,13 @@ export const Bookings: CollectionConfig = {
       name: 'status',
       type: 'select',
       required: true,
-      defaultValue: 'pending',
+      // User-aware default: a staff member creating a booking in the admin gets
+      // `confirmed` pre-selected (a booking she enters herself needs no
+      // approval); the public online path passes `status: 'pending'` explicitly
+      // so this only affects admin-create UX. Overridable to pending at create
+      // (ticket #18). The beforeChange hook makes the staff default
+      // deterministic regardless of how the form seeds its value.
+      defaultValue: ({ user }) => (user ? 'confirmed' : 'pending'),
       label: 'Statusas',
       options: [
         { label: 'Laukiama', value: 'pending' },
@@ -103,8 +116,16 @@ export const Bookings: CollectionConfig = {
         { label: 'Atmesta', value: 'rejected' },
         { label: 'Atšaukta', value: 'cancelled' },
       ],
+      // Editable on CREATE, locked on EDIT. Field access `update: false` renders
+      // status read-only on the admin edit view and blocks authenticated API
+      // writes, so post-create transitions go ONLY through the audited
+      // confirm/reject/cancel actions (which use the local API, overrideAccess
+      // defaults true, and so still update status). Create is governed by
+      // `create` access (default allow), so staff may pick a status at create.
+      access: {
+        update: () => false,
+      },
       admin: {
-        readOnly: true,
         description:
           'Laukiama — nauja rezervacija, laukianti administratoriaus veiksmo. ' +
           'Patvirtinta — pacientas gavo patvirtinimą; laikas užimtas grafike. ' +
@@ -113,6 +134,38 @@ export const Bookings: CollectionConfig = {
         components: {
           Cell: '@/components/admin/BookingStatusCell#BookingStatusCell',
         },
+      },
+    },
+    // Backend-derived origin (ticket #18). The online `createBooking` path sets
+    // 'online' explicitly; every other create (the admin create form) is a
+    // manual staff booking, stamped 'staff' by the beforeChange hook. Never
+    // user-ticked (readOnly), never inferred from status. Nullable with no
+    // default, so existing Šiauliai rows stay NULL until next written.
+    {
+      name: 'source',
+      type: 'select',
+      label: 'Šaltinis',
+      options: [
+        { label: 'Internetu (pacientas)', value: 'online' },
+        { label: 'Registratūra (personalas)', value: 'staff' },
+      ],
+      admin: {
+        position: 'sidebar',
+        readOnly: true,
+        description: 'Automatiškai nustatoma: internetu — pacientas, registratūra — personalas.',
+      },
+    },
+    // Optional per-booking duration override in minutes (ticket #18). The
+    // manual-booking escape hatch for a walk-in that runs long or a quick
+    // follow-up. `endTime` is computed from `durationOverride ?? service.duration`.
+    // Null on every online/Šiauliai row, so inert there.
+    {
+      name: 'durationOverride',
+      type: 'number',
+      label: 'Trukmės perrašymas (min.)',
+      min: 1,
+      admin: {
+        description: 'Neprivaloma. Jei nurodyta, pakeičia paslaugos standartinę trukmę.',
       },
     },
     {
@@ -169,6 +222,20 @@ export const Bookings: CollectionConfig = {
       required: true,
       label: 'Sutinka su duomenų tvarkymu (BDAR)',
     },
+    // Passive, non-blocking advisory shown on the manual create form. Flags ONLY
+    // a genuine double-book (overlap with an existing booking for the same
+    // practitioner); silent on outside-schedule / inside-time-off. Never blocks
+    // Save (ticket #18).
+    {
+      name: 'overlapWarning',
+      type: 'ui',
+      label: ' ',
+      admin: {
+        components: {
+          Field: '@/components/admin/BookingOverlapWarning#BookingOverlapWarning',
+        },
+      },
+    },
     {
       name: 'bookingActions',
       type: 'ui',
@@ -181,16 +248,39 @@ export const Bookings: CollectionConfig = {
     },
   ],
   hooks: {
+    // Manual-booking origin / status / consent is derived in beforeValidate (not
+    // beforeChange) so the corrected data is seen by field validation — in
+    // particular the required `gdprConsent` checkbox, which is auto-set for staff
+    // and would otherwise fail validation before beforeChange could run.
+    beforeValidate: [
+      ({ data, operation, req }) => {
+        if (!data || operation !== 'create') return data
+        // Backend-derived source: 'online' only when the createBooking path set
+        // it; otherwise this is an admin/staff create. Gated to create so the
+        // audited confirm/reject/cancel updates never re-derive it.
+        data.source = deriveBookingSource(data.source)
+        if (data.source === 'staff') {
+          // Default confirmed (overridable to pending by an authenticated staff
+          // member); practitioner attests offline consent.
+          data.status = resolveStaffStatus(data.status, Boolean(req?.user))
+          data.gdprConsent = true
+        }
+        return data
+      },
+    ],
     beforeChange: [
       async ({ data, req }) => {
+        // --- endTime = start + (durationOverride ?? service.duration) ---
         if (data.timeSlot && data.service) {
           const serviceId = typeof data.service === 'object' ? data.service.id : data.service
           try {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const service = await req.payload.findByID({ collection: 'services' as any, id: serviceId })
-            if (service?.duration) {
+            const duration =
+              (data.durationOverride as number | null | undefined) ?? (service?.duration as number | undefined)
+            if (duration) {
               const [hours, minutes] = (data.timeSlot as string).split(':').map(Number)
-              const totalMinutes = hours * 60 + minutes + (service.duration as number)
+              const totalMinutes = hours * 60 + minutes + duration
               const endHours = Math.floor(totalMinutes / 60)
               const endMins = totalMinutes % 60
               data.endTime = `${String(endHours).padStart(2, '0')}:${String(endMins).padStart(2, '0')}`
@@ -200,6 +290,37 @@ export const Bookings: CollectionConfig = {
           }
         }
         return data
+      },
+    ],
+    afterChange: [
+      async ({ doc, operation, req }) => {
+        // Create-time notifications for staff bookings (ticket #18):
+        //  - the owner self-alert is SUPPRESSED by construction — this hook
+        //    never sends `new-booking-alert` (the creator already knows); the
+        //    online owner alert stays in `createBooking`.
+        //  - the patient gets `booking-confirmed` only when the staff booking is
+        //    created confirmed AND has an email.
+        if (operation !== 'create') return
+        if (!shouldSendPatientConfirmation({ source: doc.source, status: doc.status, patientEmail: doc.patientEmail })) {
+          return
+        }
+        try {
+          const serviceId = typeof doc.service === 'object' ? doc.service?.id : doc.service
+          const service = serviceId
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            ? await req.payload.findByID({ collection: 'services' as any, id: serviceId })
+            : null
+          const settings = await req.payload.findGlobal({ slug: 'clinic-settings' })
+          void sendEmail('booking-confirmed', doc.patientEmail as string, {
+            patientName: (doc.patientName as string) ?? '',
+            serviceName: (service?.name as string) ?? '',
+            date: formatDateLT(doc.date as string),
+            time: doc.timeSlot as string,
+            clinicPhone: settings.phone,
+          })
+        } catch {
+          // Notification set-up failed — must never break the booking write.
+        }
       },
     ],
   },
