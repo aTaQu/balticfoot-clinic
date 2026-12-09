@@ -152,7 +152,7 @@ Pages use `export const dynamic = 'force-dynamic'` where data must reflect Paylo
 
 ### `src/lib/constants.ts`
 ```ts
-SITE_URL: string   // process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.balticfoot.lt'
+SITE_URL: string   // process.env.NEXT_PUBLIC_SITE_URL || resolveProfile().site.siteUrl (Šiauliai: podologija-siauliai.lt)
 LT_MONTHS: string[]
 LT_DAYS: string[]
 formatDate(d: Date): string   // "15 Balandis 2026 (pirmadienis)"

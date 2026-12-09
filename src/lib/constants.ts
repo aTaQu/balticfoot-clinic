@@ -1,5 +1,15 @@
-// Site URL — used for canonical URLs and Open Graph
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL ?? 'https://www.podologija-siauliai.lt'
+import { resolveProfile } from './profile'
+
+// Site URL — used for canonical URLs and Open Graph.
+//
+// `NEXT_PUBLIC_SITE_URL` is inlined by Next at BUILD time (set per clinic as a
+// Docker build ARG — see Dockerfile), so the literal `process.env.NEXT_PUBLIC_SITE_URL`
+// reference must be kept verbatim for that inlining to fire. When it is unset or
+// empty — the live Šiauliai deploy, which sets nothing new — SITE_URL falls back
+// to the active clinic profile's siteUrl (Šiauliai's being today's live domain,
+// Vilnius's being podologija-vilnius.lt). `||` (not `??`) so the empty string the
+// ARG expands to when unpassed also falls through to the profile default.
+export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || resolveProfile().site.siteUrl
 
 // Date and calendar helpers — used by BookingWizard
 

@@ -40,7 +40,10 @@ describe('resolveProfile', () => {
       sms: false,
     })
     expect(typeof profiles.siauliai.seed).toBe('function')
-    expect(profiles.siauliai.site.siteUrl).toBe('https://www.balticfoot.lt')
+    // Today's live Šiauliai canonical domain — NOT the "balticfoot.lt" brand
+    // name. SITE_URL falls back to this when NEXT_PUBLIC_SITE_URL is unset, so it
+    // must equal the live domain or the Šiauliai invariant breaks.
+    expect(profiles.siauliai.site.siteUrl).toBe('https://www.podologija-siauliai.lt')
   })
 
   it('vilnius carries the second-clinic flag set (grafikas, team, clients; sms still off)', () => {
@@ -57,5 +60,21 @@ describe('resolveProfile', () => {
 
   it('the two profiles use distinct seed functions', () => {
     expect(profiles.siauliai.seed).not.toBe(profiles.vilnius.seed)
+  })
+
+  // SITE_URL (src/lib/constants.ts) falls back to the active profile's siteUrl
+  // when NEXT_PUBLIC_SITE_URL is unset/empty. These assert that fallback value
+  // per clinic — the Šiauliai invariant (today's live domain) and the Vilnius
+  // deploy pointing at its own domain.
+  describe('site.siteUrl (SITE_URL fallback per clinic)', () => {
+    it('siauliai → today’s live canonical domain', () => {
+      expect(resolveProfile({}).site.siteUrl).toBe('https://www.podologija-siauliai.lt')
+    })
+
+    it('vilnius → the Vilnius domain', () => {
+      expect(resolveProfile({ CLINIC_PROFILE: 'vilnius' }).site.siteUrl).toBe(
+        'https://www.podologija-vilnius.lt',
+      )
+    })
   })
 })

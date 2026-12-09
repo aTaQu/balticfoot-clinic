@@ -63,7 +63,11 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     seed: siauliaiSeed,
     site: {
       clinicName: 'Baltic Foot',
-      siteUrl: 'https://www.balticfoot.lt',
+      // The live Šiauliai canonical domain (docs/current-phase.md, .env.example,
+      // the Resend sender, the seeds). NOT the "balticfoot.lt" brand name — that
+      // was never the live domain, and SITE_URL falling back here must reproduce
+      // today's canonical URL exactly (the Šiauliai invariant).
+      siteUrl: 'https://www.podologija-siauliai.lt',
       advertisedPhone: '+370 699 80980',
     },
   },
