@@ -77,4 +77,31 @@ describe('resolveProfile', () => {
       )
     })
   })
+
+  // Site identity (map #14): the email sender (notifications/email.ts) and root
+  // metadata (app/(app)/layout.tsx) now read from the profile. The siauliai
+  // values MUST be byte-for-byte the previously hardcoded strings, or the
+  // Šiauliai invariant breaks.
+  describe('site identity (sender + root metadata)', () => {
+    it('siauliai reproduces the previously hardcoded identity verbatim', () => {
+      const { site } = profiles.siauliai
+      // sender was { name: 'Baltic Foot', email: 'info@podologija-siauliai.lt' }
+      expect(site.clinicName).toBe('Baltic Foot')
+      expect(site.senderEmail).toBe('info@podologija-siauliai.lt')
+      expect(site.metaTitle).toBe('Baltic Foot — Venetos Liaudanskienės podologijos kabinetai')
+      expect(site.metaDescription).toBe(
+        'Profesionali podologijos priežiūra Lietuvoje. Saugus aparatinis pedikiūras, įaugusio nago korekcija Titano Siūlu, probleminių pėdų procedūros. Registruokitės: +370 699 80980',
+      )
+    })
+
+    it('vilnius sends and is titled as itself', () => {
+      const { site } = profiles.vilnius
+      expect(site.senderEmail).toBe('info@podologija-vilnius.lt')
+      expect(site.metaTitle).toBe('Baltic Foot Vilnius — podologijos kabinetai')
+      expect(site.metaDescription).toContain('Vilniuje')
+      // No Šiauliai leakage in the Vilnius identity.
+      expect(site.senderEmail).not.toContain('siauliai')
+      expect(site.metaTitle).not.toContain('Venetos')
+    })
+  })
 })
