@@ -33,5 +33,7 @@ tsconfig.tsbuildinfo
 
 # media uploads
 public/media/
+# local-disk media fallback (used when S3 is not configured — dev / tests)
+/media/
 .claude/settings.local.json
 .claude/skills/

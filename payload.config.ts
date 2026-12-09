@@ -59,6 +59,15 @@ const configPromise = buildConfig({
   },
   plugins: [
     s3Storage({
+      // S3/R2 is the storage backend in every real deploy (both clinics set
+      // S3_BUCKET). With no bucket configured — the devcontainer, tests, the
+      // scratch-DB seed boot — the plugin is disabled so media falls back to
+      // Payload's local-disk upload handler (otherwise the plugin disables local
+      // storage and any media write fails). Schema-neutral: the media table's
+      // columns come from `upload: true`, not this plugin, so toggling `enabled`
+      // changes nothing in the DB and the Šiauliai prod deploy (S3_BUCKET set) is
+      // byte-for-byte unchanged.
+      enabled: Boolean(process.env.S3_BUCKET),
       collections: {
         media: true,
       },

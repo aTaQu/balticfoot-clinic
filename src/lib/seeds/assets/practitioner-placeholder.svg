@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640" role="img" aria-label="Specialisto nuotraukos vietaženklis">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#e8f0ef"/>
+      <stop offset="1" stop-color="#cfe0dd"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="640" fill="url(#bg)"/>
+  <g fill="#8fa9a4">
+    <circle cx="320" cy="258" r="110"/>
+    <path d="M150 540c0-93 76-150 170-150s170 57 170 150v40H150z"/>
+  </g>
+  <text x="320" y="612" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="30" fill="#5b716d">Nuotrauka netrukus</text>
+</svg>
