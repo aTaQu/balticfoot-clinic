@@ -65,6 +65,17 @@ export const Bookings: CollectionConfig = {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             relationTo: 'clients' as any,
             label: 'Pacientas (katalogas)',
+            admin: {
+              // Custom find-or-create picker (ticket #24 / T8) replaces the
+              // native relationship dropdown, which searches only the title and
+              // so cannot honour the directory's phone-as-dedup-key. The picker
+              // links an existing client (auto-filling the editable patient
+              // snapshot) or creates one inline; linking stays optional. Absent
+              // under siauliai (this whole field is profile.clients-gated).
+              components: {
+                Field: '@/components/admin/ClientPicker#ClientPicker',
+              },
+            },
           },
         ]
       : []),
