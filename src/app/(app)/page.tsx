@@ -10,6 +10,7 @@ import Services from '@/components/Services'
 import Trust from '@/components/Trust'
 import Quote from '@/components/Quote'
 import About from '@/components/About'
+import PractitionersTeam from '@/components/PractitionersTeam'
 import Gallery from '@/components/Gallery'
 import Testimonials from '@/components/Testimonials'
 import Contact from '@/components/Contact'
@@ -18,6 +19,7 @@ import Footer from '@/components/Footer'
 import ScrollRevealInit from '@/components/ScrollRevealInit'
 import { SITE_URL } from '@/lib/constants'
 import { ALL_SERVICE_ITEMS } from '@/lib/services-catalog'
+import { resolveProfile } from '@/lib/profile'
 
 export const metadata: Metadata = {
   alternates: { canonical: `${SITE_URL}/` },
@@ -35,6 +37,11 @@ const DAY_LONG_LT: Record<string, string> = {
 
 export default async function Home() {
   const payload = await getPayload({ config: configPromise })
+
+  // Team section is profile-gated (map #14 / ticket #17): Vilnius renders the
+  // `practitioners` collection; Šiauliai renders the hardcoded `About` section,
+  // byte-for-byte as before.
+  const profile = resolveProfile()
 
   const [servicesResult, settings] = await Promise.all([
     payload.find({
@@ -92,7 +99,11 @@ export default async function Home() {
         <Hero phone={settings.phone} />
         <Services />
         <Trust />
-        <About phone={settings.phone} />
+        {profile.multiPractitioner ? (
+          <PractitionersTeam />
+        ) : (
+          <About phone={settings.phone} />
+        )}
         <Testimonials />
         <Gallery />
         <Quote />

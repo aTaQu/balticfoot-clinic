@@ -13,6 +13,7 @@ import { BlogPosts } from './src/collections/BlogPosts'
 import { Bookings } from './src/collections/Bookings'
 import { AvailabilityWindows } from './src/collections/AvailabilityWindows'
 import { AuditLog } from './src/collections/AuditLog'
+import { Practitioners } from './src/collections/Practitioners'
 import { ClinicSettings } from './src/globals/ClinicSettings'
 import { resolveProfile } from './src/lib/profile'
 
@@ -37,7 +38,7 @@ const collections = [
   Bookings,
   AvailabilityWindows,
   AuditLog,
-  ...(profile.multiPractitioner ? [] : []),
+  ...(profile.multiPractitioner ? [Practitioners] : []),
   ...(profile.clients ? [] : []),
 ]
 

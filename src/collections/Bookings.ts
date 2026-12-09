@@ -1,4 +1,12 @@
 import type { CollectionConfig } from 'payload'
+import { resolveProfile } from '../lib/profile'
+
+// Per-clinic profile, resolved once at module load (map #14 / ticket #15).
+// The `practitioner` relation below is a shared, nullable column (#15): its DB
+// column exists on every clinic via the shared migration, but the Payload field
+// is registered ONLY under `multiPractitioner` (Vilnius) — Šiauliai never
+// references a practitioner and the column stays null on all its rows.
+const profile = resolveProfile()
 
 export const Bookings: CollectionConfig = {
   slug: 'bookings',
@@ -19,6 +27,22 @@ export const Bookings: CollectionConfig = {
       required: true,
       label: 'Paslauga',
     },
+    // Vilnius-only: which practitioner the booking is for. Optional/nullable
+    // (#15 invariant) — null on every Šiauliai row. Registered only under
+    // `multiPractitioner`, so Šiauliai's Bookings config is unchanged.
+    ...(profile.multiPractitioner
+      ? [
+          {
+            name: 'practitioner',
+            type: 'relationship' as const,
+            // 'practitioners' is a Vilnius-only collection; the generated
+            // CollectionSlug type (built under siauliai) omits it.
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            relationTo: 'practitioners' as any,
+            label: 'Specialistas',
+          },
+        ]
+      : []),
     {
       name: 'date',
       type: 'date',

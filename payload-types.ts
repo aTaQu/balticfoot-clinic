@@ -286,11 +286,11 @@ export interface AvailabilityWindow {
   id: number;
   date: string;
   /**
-   * Atidaryta nuo, pvz. „09:00".
+   * Atidaryta nuo. Formatas: 9:00, 09:00 arba 9.00.
    */
   startTime: string;
   /**
-   * Atidaryta iki, pvz. „12:00".
+   * Atidaryta iki. Formatas: 12:00 arba 12.00.
    */
   endTime: string;
   /**
