@@ -2,7 +2,13 @@
 
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
-import type { ScheduleDay, ScheduleResult, ScheduledBooking } from '@/lib/schedule'
+import type {
+  ScheduleDay,
+  ScheduleResult,
+  ScheduleResponse,
+  ScheduledBooking,
+} from '@/lib/schedule'
+import { GrafikasSchedule } from './WeekScheduleGrafikas'
 
 const DAY_NAMES_LT = ['Sek', 'Pir', 'Ant', 'Tre', 'Ket', 'Pen', 'Šeš']
 
@@ -24,23 +30,22 @@ function formatDayHeader(isoDate: string): string {
   return `${weekday} ${day}.${month}`
 }
 
-export function WeekScheduleAfterDashboard() {
-  const [data, setData] = useState<ScheduleResult | null>(null)
+/** Fetch the whole horizon once. Both modes fetch the same endpoint; the client
+ *  slices in memory, so there is no practitioner query param. */
+function useSchedule(): { data: ScheduleResponse | null; error: string | null } {
+  const [data, setData] = useState<ScheduleResponse | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [view, setView] = useState<View>('month')
 
   useEffect(() => {
     const controller = new AbortController()
     const from = todayISO()
-    // Fetch the full month up front; the weekly view is just a slice of it, so
-    // toggling never re-fetches.
     fetch(`/api/admin/schedule?from=${from}&days=${MONTH_DAYS}`, {
       credentials: 'include',
       signal: controller.signal,
     })
       .then((res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`)
-        return res.json() as Promise<ScheduleResult>
+        return res.json() as Promise<ScheduleResponse>
       })
       .then(setData)
       .catch((err: unknown) => {
@@ -49,6 +54,37 @@ export function WeekScheduleAfterDashboard() {
       })
     return () => controller.abort()
   }, [])
+
+  return { data, error }
+}
+
+/**
+ * Dashboard "Savaitės grafikas" (map #14 / ticket #23). One registration, two
+ * render paths selected by the response `mode` discriminator:
+ *   - grafikas (Vilnius) → the per-practitioner business-hours time-grid.
+ *   - windows (Šiauliai, no `mode` key) → today's chip-band card, byte-for-byte,
+ *     loading and error states included.
+ */
+export function WeekScheduleAfterDashboard() {
+  const { data, error } = useSchedule()
+
+  if (data && 'mode' in data && data.mode === 'grafikas') {
+    return <GrafikasSchedule data={data} />
+  }
+
+  // Windows mode (and the loading/error states before the mode is known):
+  // today's exact card.
+  return <WindowsSchedule data={data as ScheduleResult | null} error={error} />
+}
+
+function WindowsSchedule({
+  data,
+  error,
+}: {
+  data: ScheduleResult | null
+  error: string | null
+}) {
+  const [view, setView] = useState<View>('month')
 
   const visibleDays = data
     ? view === 'week'

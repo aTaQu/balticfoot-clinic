@@ -211,4 +211,12 @@ describe('getSchedule', () => {
     const withDefault = await getSchedule(payload, DATE_0, 2)
     expect(withProfile).toEqual(withDefault)
   })
+
+  it('windows mode returns the exact { days } shape — no grafikas `mode` key (invariant)', async () => {
+    // The live Šiauliai dashboard branches on the response `mode` discriminator;
+    // windows mode must carry none, so the client keeps rendering the chip-band.
+    const result = await getSchedule(payload, DATE_0, 1, profiles.siauliai)
+    expect(Object.keys(result).sort()).toEqual(['days'])
+    expect('mode' in result).toBe(false)
+  })
 })
