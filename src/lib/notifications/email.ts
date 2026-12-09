@@ -8,6 +8,7 @@ import { BookingReminderEmail } from './templates/BookingReminderEmail'
 import { NewBookingAlertEmail } from './templates/NewBookingAlertEmail'
 import { BookingCancelledAlertEmail } from './templates/BookingCancelledAlertEmail'
 import { ContactEnquiryAlertEmail } from './templates/ContactEnquiryAlertEmail'
+import { resolveProfile } from '../profile'
 
 const SUBJECTS: Record<EmailTemplate, string> = {
   'booking-received':         'Vizito užklausa gauta — Baltic Foot',
@@ -39,6 +40,10 @@ export async function sendEmail(
   data: EmailData,
 ): Promise<void> {
   try {
+    // Per-clinic sender (map #14): each clinic sends as itself. Under siauliai
+    // this resolves to { 'Baltic Foot', info@podologija-siauliai.lt } — byte-for-byte
+    // the previously hardcoded value, so the Šiauliai invariant holds.
+    const { site } = resolveProfile()
     const html = await render(TEMPLATES[template](data))
     const res = await fetch('https://api.brevo.com/v3/smtp/email', {
       method: 'POST',
@@ -47,7 +52,7 @@ export async function sendEmail(
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        sender: { name: 'Baltic Foot', email: 'info@podologija-siauliai.lt' },
+        sender: { name: site.clinicName, email: site.senderEmail },
         to: [{ email: to }],
         subject: SUBJECTS[template],
         htmlContent: html,

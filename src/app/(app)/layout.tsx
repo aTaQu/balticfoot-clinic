@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Cormorant_Garamond, DM_Sans } from 'next/font/google';
+import { resolveProfile } from '@/lib/profile';
 import '../globals.css';
 
 const cormorant = Cormorant_Garamond({
@@ -17,14 +18,19 @@ const dmSans = DM_Sans({
   display: 'swap',
 });
 
-export const metadata: Metadata = {
-  title: 'Baltic Foot — Venetos Liaudanskienės podologijos kabinetai',
-  description:
-    'Profesionali podologijos priežiūra Lietuvoje. Saugus aparatinis pedikiūras, įaugusio nago korekcija Titano Siūlu, probleminių pėdų procedūros. Registruokitės: +370 699 80980',
-  icons: {
-    icon: '/images/favicon.png',
-  },
-};
+// Profile-aware (map #14): title/description come from the active clinic's
+// profile. Under siauliai they resolve to today's exact strings, so the
+// Šiauliai invariant holds; Vilnius gets its own identity.
+export function generateMetadata(): Metadata {
+  const { site } = resolveProfile();
+  return {
+    title: site.metaTitle,
+    description: site.metaDescription,
+    icons: {
+      icon: '/images/favicon.png',
+    },
+  };
+}
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
   return (

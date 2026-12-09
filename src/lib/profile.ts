@@ -36,6 +36,17 @@ export interface ClinicSite {
   siteUrl: string
   /** Advertised contact phone (footer "our hours" / marketing copy). */
   advertisedPhone: string
+  /** Transactional-email "from" address. Must be a verified sender in the
+   *  clinic's email provider (Brevo) or mail bounces. Previously hardcoded to the
+   *  Šiauliai address in `notifications/email.ts`; sourced here so each clinic
+   *  sends as itself. */
+  senderEmail: string
+  /** Root document `<title>` (src/app/(app)/layout.tsx). Kept in code, not
+   *  ClinicSettings, matching the Phase 5 decision that SEO strings are a static
+   *  source of truth, not admin-editable. */
+  metaTitle: string
+  /** Root document meta description (same file / rationale as metaTitle). */
+  metaDescription: string
 }
 
 export interface ClinicProfile {
@@ -69,6 +80,13 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
       // today's canonical URL exactly (the Šiauliai invariant).
       siteUrl: 'https://www.podologija-siauliai.lt',
       advertisedPhone: '+370 699 80980',
+      // Verbatim the values previously hardcoded in notifications/email.ts and
+      // app/(app)/layout.tsx — these must reproduce today's Šiauliai output
+      // byte-for-byte (the Šiauliai invariant).
+      senderEmail: 'info@podologija-siauliai.lt',
+      metaTitle: 'Baltic Foot — Venetos Liaudanskienės podologijos kabinetai',
+      metaDescription:
+        'Profesionali podologijos priežiūra Lietuvoje. Saugus aparatinis pedikiūras, įaugusio nago korekcija Titano Siūlu, probleminių pėdų procedūros. Registruokitės: +370 699 80980',
     },
   },
   vilnius: {
@@ -84,6 +102,10 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
       clinicName: 'Baltic Foot Vilnius',
       siteUrl: 'https://www.podologija-vilnius.lt',
       advertisedPhone: '',
+      senderEmail: 'info@podologija-vilnius.lt',
+      metaTitle: 'Baltic Foot Vilnius — podologijos kabinetai',
+      metaDescription:
+        'Profesionali podologijos priežiūra Vilniuje. Aparatinis pedikiūras, įaugusio nago korekcija, probleminių pėdų procedūros. Registruokitės internetu.',
     },
   },
 }
