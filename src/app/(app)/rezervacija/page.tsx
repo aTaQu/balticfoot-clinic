@@ -8,6 +8,8 @@ import BookingWizard from '@/components/BookingWizard/BookingWizard'
 import ScrollRevealInit from '@/components/ScrollRevealInit'
 import { SITE_URL } from '@/lib/constants'
 import { ALL_SERVICE_ITEMS } from '@/lib/services-catalog'
+import { resolveProfile } from '@/lib/profile'
+import { offeredServices, type RelationshipValue } from '@/lib/practitioners'
 
 export const dynamic = 'force-dynamic'
 
@@ -36,11 +38,38 @@ export default async function RezervacijaPage({ searchParams }: Props) {
   ])
 
   const allServices = servicesResult.docs as Service[]
-  const venetaOnlySlugs = new Set(
-    ALL_SERVICE_ITEMS.filter((i) => i.venetaOnly && i.slug).map((i) => i.slug as string),
-  )
-  const services = allServices.filter((s) => !venetaOnlySlugs.has(s.slug))
   const openDays = (settings.openDays ?? []) as string[]
+
+  // Service list + selected practitioner, per schedule model.
+  // - windows (Šiauliai): today's path — drop the Veneta-only services, no
+  //   practitioner concept.
+  // - grafikas (Vilnius): auto-select the launch team-of-one practitioner and
+  //   show only the services they offer (opt-out set, ticket #17).
+  const profile = resolveProfile()
+  let services: Service[]
+  let practitionerId: string | number | null = null
+
+  if (profile.multiPractitioner) {
+    const practitioners = await payload.find({
+      // Vilnius-only collection — absent from the siauliai-built types.
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      collection: 'practitioners' as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      where: { active: { equals: true } } as any,
+      sort: 'order',
+      limit: 50,
+    })
+    const selected = practitioners.docs[0] as
+      | { id: string | number; excludedServices?: RelationshipValue[] | null }
+      | undefined
+    practitionerId = selected?.id ?? null
+    services = offeredServices(allServices, selected?.excludedServices)
+  } else {
+    const venetaOnlySlugs = new Set(
+      ALL_SERVICE_ITEMS.filter((i) => i.venetaOnly && i.slug).map((i) => i.slug as string),
+    )
+    services = allServices.filter((s) => !venetaOnlySlugs.has(s.slug))
+  }
 
   return (
     <>
@@ -51,6 +80,7 @@ export default async function RezervacijaPage({ searchParams }: Props) {
           services={services}
           preselectedSlug={serviceSlug ?? null}
           phone={settings.phone}
+          practitionerId={practitionerId}
         />
       </main>
       <Footer

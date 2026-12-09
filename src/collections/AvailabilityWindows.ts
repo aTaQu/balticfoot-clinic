@@ -1,5 +1,14 @@
 import type { CollectionConfig } from 'payload'
 import { parseTimeToMinutes } from '../lib/time'
+import { resolveProfile } from '../lib/profile'
+
+// Per-clinic profile, resolved once at module load (map #14 / ticket #15).
+// Under `grafikas` (Vilnius) availability-windows is the one-off extra-opening
+// layer, so each window may belong to a practitioner; the `practitioner`
+// relation below is registered only then. Under `siauliai` the field is absent
+// and this collection's config is byte-for-byte unchanged — the shared DB
+// column `practitioner_id` exists via the migration but stays null and ignored.
+const profile = resolveProfile()
 
 export const AvailabilityWindows: CollectionConfig = {
   slug: 'availability-windows',
@@ -24,6 +33,22 @@ export const AvailabilityWindows: CollectionConfig = {
         },
       },
     },
+    // Vilnius-only: which practitioner this one-off opening is for. Optional/
+    // nullable (#15 invariant) — null on every Šiauliai row. Registered only
+    // under `grafikas`, so Šiauliai's AvailabilityWindows config is unchanged.
+    ...(profile.scheduleMode === 'grafikas'
+      ? [
+          {
+            name: 'practitioner',
+            type: 'relationship' as const,
+            // 'practitioners' is a Vilnius-only collection; the generated
+            // CollectionSlug type (built under siauliai) omits it.
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+            relationTo: 'practitioners' as any,
+            label: 'Specialistas',
+          },
+        ]
+      : []),
     {
       name: 'startTime',
       type: 'text',

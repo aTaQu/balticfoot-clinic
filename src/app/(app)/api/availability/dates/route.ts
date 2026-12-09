@@ -12,6 +12,8 @@ export async function GET(request: NextRequest) {
   const from = searchParams.get('from') ?? new Date().toISOString().split('T')[0]
   const daysParam = searchParams.get('days')
   const days = daysParam ? parseInt(daysParam, 10) : 120
+  // Optional practitioner (grafikas mode). Omitted ⇒ Šiauliai path byte-for-byte.
+  const practitioner = searchParams.get('practitioner')
 
   if (!service) {
     return NextResponse.json({ error: 'service query param is required' }, { status: 400 })
@@ -22,7 +24,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const payload = await getPayload({ config: configPromise })
-    const result = await getAvailableDates(payload, from, days, service, resolveProfile())
+    const result = await getAvailableDates(payload, from, days, service, resolveProfile(), practitioner)
 
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: result.status })

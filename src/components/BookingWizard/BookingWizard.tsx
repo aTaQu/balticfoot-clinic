@@ -82,9 +82,13 @@ interface BookingWizardProps {
   services: Service[]
   preselectedSlug?: string | null
   phone: string
+  // Grafikas mode (Vilnius): the practitioner this booking is for, forwarded to
+  // availability lookups and the booking submission. Omitted/null under
+  // Šiauliai, where every fetch and the POST are byte-for-byte unchanged.
+  practitionerId?: string | number | null
 }
 
-export default function BookingWizard({ services, preselectedSlug, phone }: BookingWizardProps) {
+export default function BookingWizard({ services, preselectedSlug, phone, practitionerId = null }: BookingWizardProps) {
   const [step, setStep] = useState(1)
   const [state, setState] = useState<BookingState>(INITIAL_STATE)
   const [submitted, setSubmitted] = useState(false)
@@ -116,16 +120,18 @@ export default function BookingWizard({ services, preselectedSlug, phone }: Book
     }
     const dateStr = toISODate(state.date)
     const slug = state.service.slug
+    const practitionerParam =
+      practitionerId != null ? `&practitioner=${encodeURIComponent(String(practitionerId))}` : ''
     setSlotsLoading(true)
     setState((prev) => ({ ...prev, time: null }))
-    fetch(`/api/availability?date=${dateStr}&service=${slug}`)
+    fetch(`/api/availability?date=${dateStr}&service=${slug}${practitionerParam}`)
       .then((r) => r.json())
       .then((data: { slots?: { time: string; available: boolean }[] }) => {
         setSlots(data.slots ?? [])
       })
       .catch(() => setSlots([]))
       .finally(() => setSlotsLoading(false))
-  }, [state.date, state.service])
+  }, [state.date, state.service, practitionerId])
 
   // Default-closed: fetch which upcoming dates actually have a free slot for the
   // chosen service, then jump the calendar to (and preselect) the next open day.
@@ -137,8 +143,10 @@ export default function BookingWizard({ services, preselectedSlug, phone }: Book
     const controller = new AbortController()
     const slug = state.service.slug
     const from = toISODate(todayDate)
+    const practitionerParam =
+      practitionerId != null ? `&practitioner=${encodeURIComponent(String(practitionerId))}` : ''
     setDatesLoading(true)
-    fetch(`/api/availability/dates?service=${slug}&from=${from}&days=120`, { signal: controller.signal })
+    fetch(`/api/availability/dates?service=${slug}&from=${from}&days=120${practitionerParam}`, { signal: controller.signal })
       .then((r) => r.json())
       .then((data: { dates?: string[] }) => {
         const list = data.dates ?? []
@@ -161,7 +169,7 @@ export default function BookingWizard({ services, preselectedSlug, phone }: Book
         if (!controller.signal.aborted) setDatesLoading(false)
       })
     return () => controller.abort()
-  }, [state.service, todayDate])
+  }, [state.service, todayDate, practitionerId])
 
   const shake = useCallback(() => {
     const el = wizardRef.current
@@ -225,6 +233,7 @@ export default function BookingWizard({ services, preselectedSlug, phone }: Book
           patientEmail: state.email,
           patientNotes: state.notes,
           gdprConsent: state.gdprConsent,
+          ...(practitionerId != null ? { practitioner: practitionerId } : {}),
         }),
       })
       if (!res.ok) {

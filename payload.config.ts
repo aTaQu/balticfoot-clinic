@@ -14,6 +14,8 @@ import { Bookings } from './src/collections/Bookings'
 import { AvailabilityWindows } from './src/collections/AvailabilityWindows'
 import { AuditLog } from './src/collections/AuditLog'
 import { Practitioners } from './src/collections/Practitioners'
+import { PractitionerSchedules } from './src/collections/PractitionerSchedules'
+import { PractitionerTimeOff } from './src/collections/PractitionerTimeOff'
 import { ClinicSettings } from './src/globals/ClinicSettings'
 import { resolveProfile } from './src/lib/profile'
 
@@ -39,6 +41,7 @@ const collections = [
   AvailabilityWindows,
   AuditLog,
   ...(profile.multiPractitioner ? [Practitioners] : []),
+  ...(profile.scheduleMode === 'grafikas' ? [PractitionerSchedules, PractitionerTimeOff] : []),
   ...(profile.clients ? [] : []),
 ]
 

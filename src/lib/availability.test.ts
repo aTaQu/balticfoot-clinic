@@ -225,6 +225,16 @@ describe('getAvailability', () => {
     const withDefault = await getAvailability(payload, MON, SVC_30)
     expect(withProfile).toEqual(withDefault)
   })
+
+  it('a practitioner arg is ignored under windows mode (byte-for-byte)', async () => {
+    // The route accepts an optional practitioner; under siauliai (windows mode)
+    // it must not change anything — the shared resource is unfiltered.
+    await createWindow('14:00', '16:00')
+    await createBooking('14:30', SVC_30, 'confirmed')
+    const withPractitioner = await getAvailability(payload, MON, SVC_30, profiles.siauliai, 999)
+    const without = await getAvailability(payload, MON, SVC_30)
+    expect(withPractitioner).toEqual(without)
+  })
 })
 
 describe('getAvailableDates', () => {
@@ -275,6 +285,13 @@ describe('getAvailableDates', () => {
     const withProfile = await getAvailableDates(payload, '2099-01-01', 14, SVC_30, profiles.siauliai)
     const withDefault = await getAvailableDates(payload, '2099-01-01', 14, SVC_30)
     expect(withProfile).toEqual(withDefault)
+  })
+
+  it('a practitioner arg is ignored under windows mode (byte-for-byte)', async () => {
+    await createWindow('10:00', '12:00') // MON
+    const withPractitioner = await getAvailableDates(payload, '2099-01-01', 14, SVC_30, profiles.siauliai, 999)
+    const without = await getAvailableDates(payload, '2099-01-01', 14, SVC_30)
+    expect(withPractitioner).toEqual(without)
   })
 })
 

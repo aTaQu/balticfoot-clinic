@@ -12,7 +12,7 @@ export async function POST(request: NextRequest) {
     const {
       serviceSlug, date, timeSlot,
       patientName, patientPhone, patientEmail,
-      patientNotes, gdprConsent,
+      patientNotes, gdprConsent, practitioner,
     } = body
 
     if (!serviceSlug || !date || !timeSlot) {
@@ -41,6 +41,10 @@ export async function POST(request: NextRequest) {
       patientEmail: typeof patientEmail === 'string' ? patientEmail : '',
       patientNotes: typeof patientNotes === 'string' ? patientNotes : undefined,
       gdprConsent: Boolean(gdprConsent),
+      practitioner:
+        typeof practitioner === 'string' || typeof practitioner === 'number'
+          ? practitioner
+          : null,
     }, resolveProfile())
 
     if ('error' in result) {

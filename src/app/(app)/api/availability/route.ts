@@ -10,6 +10,8 @@ export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
   const date = searchParams.get('date') ?? ''
   const service = searchParams.get('service') ?? ''
+  // Optional practitioner (grafikas mode). Omitted ⇒ Šiauliai path byte-for-byte.
+  const practitioner = searchParams.get('practitioner')
 
   if (!date || !service) {
     return NextResponse.json(
@@ -20,7 +22,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const payload = await getPayload({ config: configPromise })
-    const result = await getAvailability(payload, date, service, resolveProfile())
+    const result = await getAvailability(payload, date, service, resolveProfile(), practitioner)
 
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: result.status })

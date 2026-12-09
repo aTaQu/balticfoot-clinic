@@ -12,6 +12,9 @@ export interface CreateBookingInput {
   patientEmail: string
   patientNotes?: string
   gdprConsent: boolean
+  // Grafikas mode (Vilnius): which practitioner the booking is for. Ignored
+  // under siauliai (no practitioner field / single shared resource).
+  practitioner?: string | number | null
 }
 
 export type CreateBookingResult =
@@ -30,7 +33,7 @@ export async function createBooking(
   const {
     serviceSlug, date, timeSlot,
     patientName, patientPhone, patientEmail,
-    patientNotes, gdprConsent,
+    patientNotes, gdprConsent, practitioner,
   } = input
 
   // --- Validation ---
@@ -48,7 +51,15 @@ export async function createBooking(
   const service = serviceResult.docs[0]
 
   // --- Re-check availability (race condition guard) ---
-  const availability = await getAvailability(payload, date, serviceSlug, profile)
+  // In grafikas mode the re-check must target the same practitioner, so the
+  // guard runs against that practitioner's own schedule and bookings.
+  const availability = await getAvailability(
+    payload,
+    date,
+    serviceSlug,
+    profile,
+    practitioner ?? null,
+  )
   if ('error' in availability) {
     return { error: availability.error, status: availability.status as 400 | 404 }
   }
@@ -58,6 +69,10 @@ export async function createBooking(
   }
 
   // --- Create booking ---
+  // `practitioner` is a Vilnius-only field (registered under multiPractitioner);
+  // only write it on a clinic that has it, so the siauliai create is unchanged.
+  const practitionerData =
+    profile.multiPractitioner && practitioner != null ? { practitioner } : {}
   const booking = await payload.create({
     collection: 'bookings',
     data: {
@@ -71,7 +86,9 @@ export async function createBooking(
       patientNotes: patientNotes?.trim() ?? undefined,
       gdprConsent: true,
       reminderSent: false,
-    },
+      ...practitionerData,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    } as any,
   })
 
   // --- Fetch clinic settings for notifications ---
