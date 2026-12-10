@@ -94,9 +94,15 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     scheduleMode: 'grafikas',
     multiPractitioner: true,
     clients: true,
-    // Flips to true only once the SMS-sending phase (Messente) lands; until
-    // then the reminder path never enters the SMS branch.
-    sms: false,
+    // SMS phase (map #14) is built: Messente send + reminder ladder + inbound
+    // TAIP/NE webhook + tokenised confirm/cancel link. Enabled for Vilnius.
+    // Šiauliai stays `sms:false` permanently and never enters the SMS branch.
+    // Runtime note: the SMS only actually sends once the Messente account, LT
+    // inbound number and MESSENTE_* env (username/password/sender/inbound-secret)
+    // are provisioned on the Vilnius Railway service — until then sends log and
+    // no-op (sendSms never throws), and the inbound webhook rejects unsigned
+    // calls.
+    sms: true,
     seed: vilniusSeed,
     site: {
       clinicName: 'Baltic Foot Vilnius',
