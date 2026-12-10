@@ -227,6 +227,38 @@ export const Bookings: CollectionConfig = {
         readOnly: true,
       },
     },
+    // SMS confirm/cancel (map #14 / SMS phase). Vilnius-only: registered ONLY
+    // under `profile.sms`, so Šiauliai's admin is unchanged. The DB columns are
+    // added on BOTH clinics by the shared migration (nullable, #15 invariant) and
+    // stay NULL on every Šiauliai row.
+    //  - `smsActionToken`: unguessable token behind the reminder SMS's
+    //    confirm/cancel link. Written by `sendReminders` when the SMS goes out.
+    //  - `patientConfirmedAt`: stamped when the patient replies TAIP (or taps
+    //    Patvirtinti) — an attendance acknowledgement on an already-confirmed
+    //    booking; no status change.
+    ...(profile.sms
+      ? [
+          {
+            name: 'smsActionToken',
+            type: 'text' as const,
+            label: 'SMS patvirtinimo žetonas',
+            admin: {
+              readOnly: true,
+              hidden: true,
+            },
+          },
+          {
+            name: 'patientConfirmedAt',
+            type: 'date' as const,
+            label: 'Pacientas patvirtino atvykimą (SMS)',
+            admin: {
+              readOnly: true,
+              position: 'sidebar' as const,
+              date: { pickerAppearance: 'dayAndTime' as const },
+            },
+          },
+        ]
+      : []),
     {
       name: 'gdprConsent',
       type: 'checkbox',

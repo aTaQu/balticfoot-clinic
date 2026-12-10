@@ -46,13 +46,14 @@ describe('resolveProfile', () => {
     expect(profiles.siauliai.site.siteUrl).toBe('https://www.podologija-siauliai.lt')
   })
 
-  it('vilnius carries the second-clinic flag set (grafikas, team, clients; sms still off)', () => {
+  it('vilnius carries the second-clinic flag set (grafikas, team, clients, sms)', () => {
     expect(profiles.vilnius).toMatchObject({
       key: 'vilnius',
       scheduleMode: 'grafikas',
       multiPractitioner: true,
       clients: true,
-      sms: false,
+      // Flipped on once the SMS phase landed (Messente). Šiauliai stays false.
+      sms: true,
     })
     expect(typeof profiles.vilnius.seed).toBe('function')
     expect(profiles.vilnius.site.siteUrl).toBe('https://www.podologija-vilnius.lt')
