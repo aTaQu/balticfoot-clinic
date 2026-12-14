@@ -39,6 +39,16 @@ ambiguities).
 An admin user who can sign into the Payload admin (Veneta, Lina). Has a role of
 `admin` or `staff`.
 
+**Specialistas** (pl. **Specialistai**):
+A podologist the clinic presents publicly — by name and photo — and about whom
+patients write Atsiliepimai. Distinct from **Vartotojas** (an admin login): one
+person may be both (Veneta, Lina), but a Specialistas need not log in and a
+Vartotojas need not be a Specialistas. On Vilnius a Specialistas is also the
+person a Rezervacija is booked with; on Šiauliai Rezervacijos are not assigned
+to a Specialistas. A Specialistas who leaves is made inactive, not removed, so
+her Atsiliepimai keep pointing at her.
+_Avoid_: Darbuotojas, Gydytojas, Meistrė.
+
 **Audito įrašas** (pl. **Audito žurnalas**):
 An immutable record of a status-changing action a Vartotojas performed on a
 Rezervacija (confirmed, rejected, cancelled, rescheduled). Written
@@ -54,6 +64,37 @@ status; only published entries render publicly.
 **Nuotrauka** (pl. **Nuotraukos**):
 An uploaded image (max 5 MB). Currently consumed only by Tinklaraščio įrašas as
 the featured image. Backed by the `media` collection.
+
+**Atsiliepimas** (pl. **Atsiliepimai**):
+A patient's written opinion about **one specific specialist** (e.g. "I was with
+Lina, she did X, I'm happy"), signed with the patient's name and always shown
+as first name + surname initial ("Rūta M."). Text only — no rating. Always
+personal, never about the clinic in general — the public site groups Atsiliepimai under
+the specialist they are about, headed by that specialist's name and photo (the
+photo is the specialist's, never the patient's). Published immediately on
+submission. It leaves public view only through **Pašalinimas** (by the clinic,
+on a published ground) or **Sutikimo atšaukimas** (by the patient who wrote
+it) — never because it is negative — and its text cannot be edited by the
+clinic.
+_Avoid_: Testimonial, Klientų atsiliepimas (as a general, clinic-wide quote),
+Komentaras, Įvertinimas.
+
+**Pašalinimas** (removal of an Atsiliepimas):
+The clinic taking an Atsiliepimas down on one of its published neutral grounds
+(fake, spam, abusive language, defamatory or unlawful content, other people's
+data). Done by a Vartotojas other than the Specialistas the Atsiliepimas is
+about; never because the Atsiliepimas is negative. Reversible for 30 days, after
+which only a record that it existed and why it was removed remains. When staff
+take one down because its author asked them to, that is a Sutikimo atšaukimas,
+not a Pašalinimas: it is erased at once.
+_Avoid_: Ištrynimas, Slėpimas, Moderavimas (as a synonym).
+
+**Sutikimo atšaukimas** (withdrawal of consent for an Atsiliepimas):
+The patient who wrote an Atsiliepimas withdrawing their consent to its
+publication. The Atsiliepimas is erased at once and cannot be restored. Not to
+be confused with Pašalinimas, which is the clinic's act.
+_Avoid_: bare Atšaukimas for this — *atšaukti* already means cancelling a
+Rezervacija (status *Atšaukta*).
 
 **Klinikos nustatymai** (always plural — a Payload global):
 The clinic's contact details, advertised working hours, slot interval, and open
@@ -75,3 +116,9 @@ start times inside a Darbo laikas window.
   dienos* / *Darbo pradžia–pabaiga* (Klinikos nustatymai) are advertising copy
   only. Flagged because the labels invite conflation; revisit the settings
   labels if real-world confusion surfaces.
+
+- **Two Specialistai, yet not "multi-practitioner"** — Šiauliai presents two
+  Specialistai (Veneta, Lina), but its Rezervacijos and Darbo laikai are not
+  per-Specialistas. "Multi-practitioner" means *booking and schedules are
+  per-Specialistas* (Vilnius), not *the clinic has more than one Specialistas*.
+  Flagged because the head-count reading is the natural one.
