@@ -5,6 +5,7 @@ import Navigation from '@/components/Navigation'
 import Footer from '@/components/Footer'
 import styles from './PrivatumoPage.module.css'
 import { SITE_URL } from '@/lib/constants'
+import { resolveProfile } from '@/lib/profile'
 import ReviewsPrivacySection from './ReviewsPrivacySection'
 
 export const dynamic = 'force-dynamic'
@@ -18,8 +19,8 @@ export default async function PrivatumoPage() {
   const payload = await getPayload({ config: configPromise })
   const settings = await payload.findGlobal({ slug: 'clinic-settings' })
   const openDays = (settings.openDays ?? []) as string[]
-  // TODO(R1 #45): gate on `resolveProfile().reviews` once the flag lands.
-  const showReviews = true
+  // Reviews section (and the renumbering of "Kontaktai") only where reviews are on.
+  const showReviews = resolveProfile().reviews
 
   return (
     <>
