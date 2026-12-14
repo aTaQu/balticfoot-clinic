@@ -368,3 +368,13 @@ Settled by reacting to a throwaway four-variant UI prototype (2 rounds, 11 quest
 - **Prototype capture** — built as plain static HTML (the real route needs the devcontainer dev server); captured on the throwaway branch above, created via git plumbing without a checkout, never to be merged. It reflects what was tested (incl. the rejected "pacientai" headings); the decisions here supersede it.
 - **Šiauliai live change (scoped).** Homepage `Testimonials` section swapped for the reviews section; new `/atsiliepimai` and `/atsiliepimai/rasyti` routes; sitemap + footer link. All gated by `profile.reviews`; `About.tsx` untouched.
 - **Fog / child tickets.** None. With #42 closed every ticket on map #37 (#38–#42) is resolved — ready for `/to-spec #37` → tickets → build, subject to the lawyer launch gate before Šiauliai go-live.
+
+## R1 (#45) — Specialists on Šiauliai — implemented 2026-12-14
+
+Implemented the #39 target decision as ticket R1. No new product decisions — implementation choices made while building to spec #43.
+
+- **Registration predicate is a pure helper.** `registersPractitioners(profile)` (`multiPractitioner || reviews`) lives in `src/lib/profile.ts` and is what `payload.config.ts` calls, so the gate is unit-tested for both clinics (Vilnius can't boot in the same vitest process).
+- **`excludedServices` is hidden, not removed, on Šiauliai** (`admin.hidden: !multiPractitioner`). Dropping the field from the config under siauliai would drop `practitioners_rels` from the Payload schema, so the siauliai push schema would diverge from the shared migration chain (which creates that table on every clinic). Hidden keeps one schema for both profiles; the field is simply never shown or set on Šiauliai.
+- **No migration.** The `practitioners` field set is unchanged (only admin metadata changed), and every column already exists via `20261209_120000.ts` on both clinics' DBs.
+- **Seed is keyed by name, media by alt.** `seedSiauliaiSpecialists` never overwrites an existing row (the owner may edit it in /admin); its only update is backfilling an empty `user` link once the login exists. The photo upload is looked up by `alt` first, so a retry after a failed practitioner create never uploads a duplicate.
+- **Specialist seeding failures are logged, not thrown.** `onInit` runs on every live boot and now uploads to R2 on Šiauliai's first boot after deploy; an upload error must not crash-loop the live site. The step is idempotent, so the next boot retries. (The existing users/settings/services seed steps keep their original throw-on-failure behaviour.)

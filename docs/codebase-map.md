@@ -80,6 +80,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `availability-windows` | `src/collections/AvailabilityWindows.ts` | `date`, `startTime`, `endTime`, `note`, `createdBy` (rel → users) — open windows (**Darbo laikai**); default-closed availability model |
 | `audit-log` | `src/collections/AuditLog.ts` | `user` (rel), `action` (confirmed\|rejected\|cancelled\|rescheduled\|slot_blocked\|slot_unblocked), `booking` (rel, optional), `note` — **read-only in admin** |
 | `media` | `src/collections/Media.ts` | Upload collection, 5 MB limit, stored in `/public/media` |
+| `practitioners` | `src/collections/Practitioners.ts` | `name`, `photo` (rel → media), `title`, `bio`, `credentials`, `order`, `active`, `excludedServices` (hidden unless `multiPractitioner`), `user` (rel → users) — **Specialistai**; registered when `multiPractitioner \|\| reviews` (`registersPractitioners` in `src/lib/profile.ts`). Šiauliai: Veneta + Lina seeded as review targets only (`seeds/siauliai.ts`); `About.tsx` still hardcoded |
 | `clinic-settings` | `src/globals/ClinicSettings.ts` | `clinicName`, `phone`, `email`, `address`, `workingHoursStart/End` (**advertising-only** since the inversion), `slotIntervalMinutes` ('15'\|'30'\|'60'), `openDays` (**advertising-only**) |
 
 **How to fetch in a Server Component:**

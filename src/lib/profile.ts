@@ -52,9 +52,18 @@ export interface ClinicSite {
 export interface ClinicProfile {
   key: ClinicKey
   scheduleMode: ScheduleMode
+  /** Bookings and schedules are per-Specialistas (each booking names one
+   *  practitioner; each practitioner has their own schedule and chair). It does
+   *  NOT mean "the clinic has more than one Specialistas": Šiauliai has two
+   *  (Veneta, Lina) and stays `false`, because its bookings are a single shared
+   *  resource. */
   multiPractitioner: boolean
   clients: boolean
   sms: boolean
+  /** Per-specialist patient reviews (Atsiliepimai, map #37). Each review points
+   *  at a `practitioners` record, so this also registers `practitioners` (see
+   *  `registersPractitioners`). */
+  reviews: boolean
   seed: SeedFn
   site: ClinicSite
 }
@@ -71,6 +80,7 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     multiPractitioner: false,
     clients: false,
     sms: false,
+    reviews: true,
     seed: siauliaiSeed,
     site: {
       clinicName: 'Baltic Foot',
@@ -97,6 +107,9 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     // Flips to true only once the SMS-sending phase (Messente) lands; until
     // then the reminder path never enters the SMS branch.
     sms: false,
+    // Off until the clinic switches reviews on — a flag flip: its practitioners
+    // (with photos) are already the review targets.
+    reviews: false,
     seed: vilniusSeed,
     site: {
       clinicName: 'Baltic Foot Vilnius',
@@ -108,6 +121,20 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
         'Profesionali podologijos priežiūra Vilniuje. Aparatinis pedikiūras, įaugusio nago korekcija, probleminių pėdų procedūros. Registruokitės internetu.',
     },
   },
+}
+
+/**
+ * Whether the `practitioners` collection is registered for a profile.
+ *
+ * Needed when bookings are per-Specialistas (`multiPractitioner`) OR when
+ * reviews are on (a review's required target is a Specialistas). The
+ * booking-only parts — `bookings.practitioner`, `excludedServices` — stay gated
+ * on `multiPractitioner` alone.
+ */
+export function registersPractitioners(
+  profile: Pick<ClinicProfile, 'multiPractitioner' | 'reviews'>,
+): boolean {
+  return profile.multiPractitioner || profile.reviews
 }
 
 /**

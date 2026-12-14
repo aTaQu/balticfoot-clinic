@@ -18,7 +18,7 @@ import { PractitionerSchedules } from './src/collections/PractitionerSchedules'
 import { PractitionerTimeOff } from './src/collections/PractitionerTimeOff'
 import { Clients } from './src/collections/Clients'
 import { ClinicSettings } from './src/globals/ClinicSettings'
-import { resolveProfile } from './src/lib/profile'
+import { registersPractitioners, resolveProfile } from './src/lib/profile'
 
 const filename = fileURLToPath(import.meta.url)
 const dirname = path.dirname(filename)
@@ -32,7 +32,8 @@ const profile = resolveProfile()
 // Vilnius tickets slot their clinic-specific collections into the matching
 // flag below (e.g. `...(profile.multiPractitioner ? [Practitioners] : [])`).
 // Admin navigation follows the registered set, so it is flag-driven too. Under
-// `siauliai` every flag is off, so the set is exactly today's.
+// `siauliai` the Vilnius booking flags are off; `reviews` adds `practitioners`
+// (its table already exists, empty, via the shared migration chain).
 const collections = [
   Users,
   Media,
@@ -41,7 +42,9 @@ const collections = [
   Bookings,
   AvailabilityWindows,
   AuditLog,
-  ...(profile.multiPractitioner ? [Practitioners] : []),
+  // Specialistai: bookable people (multiPractitioner) and/or review targets
+  // (reviews). On Šiauliai only the latter applies — see Practitioners.ts.
+  ...(registersPractitioners(profile) ? [Practitioners] : []),
   ...(profile.scheduleMode === 'grafikas' ? [PractitionerSchedules, PractitionerTimeOff] : []),
   ...(profile.clients ? [Clients] : []),
 ]
