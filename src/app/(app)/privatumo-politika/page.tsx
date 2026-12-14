@@ -5,6 +5,7 @@ import Navigation from '@/components/Navigation'
 import Footer from '@/components/Footer'
 import styles from './PrivatumoPage.module.css'
 import { SITE_URL } from '@/lib/constants'
+import ReviewsPrivacySection from './ReviewsPrivacySection'
 
 export const dynamic = 'force-dynamic'
 
@@ -17,6 +18,8 @@ export default async function PrivatumoPage() {
   const payload = await getPayload({ config: configPromise })
   const settings = await payload.findGlobal({ slug: 'clinic-settings' })
   const openDays = (settings.openDays ?? []) as string[]
+  // TODO(R1 #45): gate on `resolveProfile().reviews` once the flag lands.
+  const showReviews = true
 
   return (
     <>
@@ -86,7 +89,9 @@ export default async function PrivatumoPage() {
                 slapukai, reikalingi svetainės veikimui.
               </p>
 
-              <h2>8. Kontaktai ir skundai</h2>
+              {showReviews && <ReviewsPrivacySection number={8} email={settings.email} />}
+
+              <h2>{showReviews ? 9 : 8}. Kontaktai ir skundai</h2>
               <p>
                 Klausimais dėl asmens duomenų tvarkymo kreipkitės el. paštu{' '}
                 <a href={`mailto:${settings.email}`}>{settings.email}</a>. Jei manote, kad
