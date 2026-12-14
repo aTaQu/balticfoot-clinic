@@ -29,7 +29,10 @@ export default async function PrivatumoPage() {
         <div className="container">
           <div className={styles.content}>
               <h1>Privatumo politika</h1>
-              <p className={styles.updated}>Paskutinį kartą atnaujinta: 2026 m. kovo 30 d.</p>
+              <p className={styles.updated}>
+                Paskutinį kartą atnaujinta:{' '}
+                {showReviews ? '2026 m. gruodžio 14 d.' : '2026 m. kovo 30 d.'}
+              </p>
 
               <h2>1. Duomenų valdytojas</h2>
               <p>
