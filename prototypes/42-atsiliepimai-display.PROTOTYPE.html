@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<!--
+  PROTOTYPE — throwaway. Wayfinder map #37, ticket #42 "Public display of Atsiliepimai".
+  Question: what should the public display of per-specialist reviews look like, and where does it live?
+  Four structurally different variants, switchable via ?variant=A|B|C|D and the floating bar (or ← →).
+  Data toggle via ?data=many|few|empty. Mock reviews are fictional. Not production code — do not ship.
+  Static HTML because the real route needs the devcontainer dev server; homepage neighbours are condensed stand-ins.
+  Open from a checkout of this branch (photos load from ../public/images). VERDICT: see GitHub issue #42 —
+  B (homepage columns) + D's /atsiliepimai page won; C conflicts with #39's frozen About.tsx; headings must not say "pacientai".
+-->
+<html lang="lt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PROTOTYPE #42 — Atsiliepimai display</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{--sand:#E8DDD0;--stone:#6B5E52;--terra:#B5673D;--sage:#8A9E8C;--cream:#FAF7F4;--soil:#2C2420;--muted:rgba(107,94,82,.65)}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:'DM Sans',sans-serif;color:var(--stone);background:var(--cream);line-height:1.6;padding-bottom:110px}
+  h1,h2,h3{font-family:'Cormorant Garamond',serif;color:var(--soil);font-weight:600;line-height:1.15;margin:0 0 .5rem}
+  h2{font-size:2.6rem} h3{font-size:1.6rem}
+  .container{max-width:1160px;margin:0 auto;padding:0 1.5rem}
+  .label{display:flex;align-items:center;gap:.75rem;font-size:.75rem;letter-spacing:.18em;text-transform:uppercase;color:var(--sage);margin-bottom:1.25rem}
+  .label::before{content:'';width:2rem;height:1px;background:var(--sage)}
+  .btn{display:inline-flex;align-items:center;gap:.5rem;padding:.75rem 1.4rem;border-radius:999px;font:500 .92rem 'DM Sans',sans-serif;cursor:pointer;border:1px solid var(--terra);text-decoration:none}
+  .btn-primary{background:var(--terra);color:#fff} .btn-ghost{background:transparent;color:var(--terra)}
+  .proto-tag{background:#1d1d1f;color:#ffd60a;font:600 12px/1.4 ui-monospace,monospace;padding:6px 12px;text-align:center}
+  .stub{padding:3.5rem 0;border-top:1px dashed rgba(107,94,82,.25);border-bottom:1px dashed rgba(107,94,82,.25)}
+  .stub-note{font:12px ui-monospace,monospace;color:#999;margin-bottom:1rem}
+  .avatar{border-radius:50%;object-fit:cover;object-position:center top;flex-shrink:0;border:3px solid var(--cream);box-shadow:0 2px 10px rgba(44,36,32,.12)}
+  .quote{font-style:italic;color:var(--stone);margin:0;line-height:1.75}
+  .meta{font-size:.85rem;color:var(--muted)} .meta b{color:var(--soil);font-weight:600}
+  .card{background:var(--cream);border:1px solid rgba(107,94,82,.12);border-radius:16px;padding:1.75rem;display:flex;flex-direction:column;gap:1rem}
+  .card .qm{font-family:'Cormorant Garamond',serif;font-size:3.5rem;line-height:.7;color:var(--terra);opacity:.3}
+  .card .meta{margin-top:auto;padding-top:.9rem;border-top:1px solid rgba(107,94,82,.1)}
+  .empty{border:1px dashed rgba(107,94,82,.35);border-radius:16px;padding:2rem;text-align:center;color:var(--muted)}
+  details.disc{margin-top:2.5rem;background:rgba(250,247,244,.6);border-radius:12px;padding:1rem 1.25rem;font-size:.9rem}
+  details.disc summary{cursor:pointer;color:var(--soil);font-weight:500}
+  .disc ul{margin:.5rem 0 0 1.1rem;padding:0} .disc p{margin:.6rem 0}
+  /* About stand-in */
+  .about-grid{display:grid;grid-template-columns:1fr 1fr;gap:2.5rem}
+  .about-card{display:flex;gap:1.5rem;align-items:flex-start}
+  .about-card img{width:150px;height:190px;border-radius:14px;object-fit:cover;object-position:center top}
+  /* A: tabs */
+  .A{background:var(--sand);padding:6rem 0}
+  .tabs{display:flex;gap:.75rem;margin:2rem 0 2.25rem;flex-wrap:wrap}
+  .tab{display:flex;align-items:center;gap:.75rem;padding:.5rem 1.25rem .5rem .5rem;border-radius:999px;border:1px solid rgba(107,94,82,.2);background:transparent;cursor:pointer;font:500 .95rem 'DM Sans';color:var(--stone)}
+  .tab[aria-selected=true]{background:var(--cream);border-color:var(--terra);color:var(--soil);box-shadow:0 4px 16px rgba(44,36,32,.08)}
+  .tab .n{font-size:.8rem;color:var(--muted)}
+  .panel-head{display:flex;align-items:center;gap:1.25rem;margin-bottom:1.75rem;flex-wrap:wrap}
+  .panel-head .grow{flex:1}
+  .grid3{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:1.25rem}
+  .more{margin-top:1.75rem;text-align:center}
+  /* B: columns */
+  .B{background:var(--sand);padding:6rem 0}
+  .cols{display:grid;grid-template-columns:1fr 1fr;gap:3rem;margin-top:2.5rem}
+  .col-head{display:flex;align-items:center;gap:1rem;padding-bottom:1.25rem;border-bottom:1px solid rgba(107,94,82,.18);margin-bottom:1.5rem}
+  .bq{border-left:2px solid var(--terra);padding:.25rem 0 .25rem 1.25rem;margin:0 0 1.75rem}
+  .bq .meta{margin-top:.5rem}
+  .col-foot{display:flex;gap:1.25rem;align-items:center;flex-wrap:wrap}
+  .col-foot a{color:var(--terra);font-weight:500;text-decoration:none}
+  .disc-line{margin-top:3rem;font-size:.85rem;color:var(--muted);text-align:center}
+  .disc-line a{color:var(--terra)}
+  /* C: inside About */
+  .strip{display:flex;gap:1rem;overflow-x:auto;padding:.5rem 0 1rem;scroll-snap-type:x mandatory;margin-top:1.25rem}
+  .chip{flex:0 0 260px;scroll-snap-align:start;background:var(--sand);border-radius:14px;padding:1.1rem 1.25rem;font-size:.92rem}
+  .chip .quote{display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
+  .chip .meta{margin-top:.6rem}
+  .c-head{display:flex;justify-content:space-between;align-items:baseline;margin-top:1.75rem;gap:1rem;flex-wrap:wrap}
+  .c-head .t{font:600 .8rem 'DM Sans';letter-spacing:.14em;text-transform:uppercase;color:var(--sage)}
+  .c-head a{color:var(--terra);font-size:.9rem;font-weight:500;text-decoration:none}
+  .footnote{margin-top:2rem;font-size:.8rem;color:var(--muted)}
+  /* D: teaser + page */
+  .teaser{background:var(--soil);color:var(--sand);padding:3.5rem 0}
+  .teaser .row{display:flex;align-items:center;gap:2.5rem;flex-wrap:wrap}
+  .teaser .faces{display:flex} .teaser .faces img{margin-left:-14px} .teaser .faces img:first-child{margin-left:0}
+  .teaser .big{font-family:'Cormorant Garamond',serif;font-size:2rem;color:#fff;line-height:1.2}
+  .teaser .quote{color:var(--sand);opacity:.85;max-width:520px;margin-top:.4rem}
+  .teaser .grow{flex:1;min-width:260px}
+  .pagebreak{background:#1d1d1f;color:#ffd60a;font:600 12px ui-monospace,monospace;padding:10px;text-align:center;margin-top:3rem}
+  .page{padding:4rem 0}
+  .disc-box{background:var(--sand);border-radius:14px;padding:1.25rem 1.5rem;font-size:.9rem;margin:1.5rem 0 2.5rem}
+  .disc-box ul{margin:.4rem 0 0 1.1rem;padding:0}
+  .jump{display:flex;gap:.75rem;margin-bottom:3rem;flex-wrap:wrap}
+  .jump a{display:flex;align-items:center;gap:.6rem;padding:.4rem 1rem .4rem .4rem;border:1px solid rgba(107,94,82,.2);border-radius:999px;text-decoration:none;color:var(--soil)}
+  .spec{margin-bottom:4rem}
+  .spec-head{display:flex;align-items:center;gap:1.5rem;margin-bottom:2rem;flex-wrap:wrap}
+  .spec-head .grow{flex:1}
+  .list .item{padding:1.5rem 0;border-bottom:1px solid rgba(107,94,82,.12);display:grid;grid-template-columns:140px 1fr;gap:1.5rem}
+  .pager{display:flex;gap:.4rem;margin-top:1.5rem}
+  .pager button{width:36px;height:36px;border-radius:8px;border:1px solid rgba(107,94,82,.25);background:transparent;cursor:pointer;font:500 .9rem 'DM Sans';color:var(--stone)}
+  .pager button.on{background:var(--terra);color:#fff;border-color:var(--terra)}
+  @media(max-width:800px){.about-grid,.cols{grid-template-columns:1fr} h2{font-size:2rem} .list .item{grid-template-columns:1fr;gap:.4rem}}
+  /* floating switcher — not part of the design */
+  .bar{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1d1d1f;color:#fff;border-radius:16px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.35);font:13px ui-monospace,monospace;z-index:99;display:flex;flex-direction:column;gap:8px;align-items:center;max-width:94vw}
+  .bar .r{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:center}
+  .bar button{background:#333;color:#fff;border:0;border-radius:8px;padding:6px 10px;cursor:pointer;font:inherit}
+  .bar button.on{background:#ffd60a;color:#000}
+  .bar .lbl{min-width:240px;text-align:center;font-weight:700}
+  .bar .state{color:#aaa;font-size:11px}
+</style>
+</head>
+<body>
+<div class="proto-tag">PROTOTYPE · #42 Atsiliepimų rodymas · throwaway — fictional reviews · ← → to switch variants</div>
+
+<section class="stub"><div class="container"><div class="stub-note">[Hero · Paslaugos · Trust — unchanged, omitted]</div></div></section>
+
+<div id="about"></div>
+<div id="reviews"></div>
+
+<section class="stub"><div class="container"><div class="stub-note">[Gallery · Quote · BookingWizard · Contact · Footer — unchanged, omitted]</div></div></section>
+
+<div class="bar">
+  <div class="r">
+    <button id="prev">←</button><span class="lbl" id="lbl"></span><button id="next">→</button>
+  </div>
+  <div class="r" id="data"></div>
+  <div class="state" id="state"></div>
+</div>
+
+<script>
+const IMG={veneta:'../public/images/Veneta.jpg',lina:'../public/images/Lina.jpg'};
+const SPECS=[{id:'veneta',name:'Veneta Liaudanskienė',short:'Veneta',acc:'Venetą',title:'Įkūrėja, podologė'},{id:'lina',name:'Lina Bagarauskienė',short:'Lina',acc:'Liną',title:'Podologijos specialistė'}];
+const POOL={
+ veneta:[
+  ['Rūta M.','2026-12','Po pirmojo vizito pagaliau galiu vaikščioti be skausmo. Veneta iš karto rado problemą ir ramiai paaiškino, ką toliau daryti.'],
+  ['Algirdas K.','2026-11','Įaugęs nagas kankino pusmetį. Korekcija be jokio skausmo, viskas aiškiai paaiškinta. Labai dėkoju.'],
+  ['Jolanta P.','2026-11','Profesionalu ir šilta. Jaučiasi didelė patirtis — nieko nereikėjo klausti du kartus.'],
+  ['Dalia S.','2026-10','Važiuoju iš Joniškio ir neapsigaunu. Rekomenduoju visiems, turintiems probleminių pėdų.'],
+  ['Tomas R.','2026-10','Laukti teko ilgiau nei tikėjausi, bet pati procedūra puiki ir rezultatas geras.'],
+  ['Irena V.','2026-09','Labai kruopštus darbas, viskas sterilu. Grįšiu po mėnesio.'],
+  ['Mindaugas L.','2026-08','Diabetinė pėda — pagaliau radau specialistę, kuria pasitikiu.'],
+  ['Asta B.','2026-07','Ačiū už kantrybę ir patarimus kasdienei priežiūrai.'],
+  ['Kęstutis J.','2026-06','Viskas gerai, tik norėtųsi galimybės registruotis internetu.'],
+  ['Laima G.','2026-05','Puiki specialistė. Nuoširdžiai rekomenduoju.'],
+  ['Vida N.','2026-04','Pirmą kartą pas podologę — buvo jauku ir visai nebaisu.'],
+  ['Gintaras Š.','2026-03','Greitai ir profesionaliai.'],
+  ['Edita Z.','2026-02','Rezultatas pranoko lūkesčius, ačiū!'],
+  ['Romas T.','2026-01','Rekomenduoju, labai mandagi ir dėmesinga.']],
+ lina:[
+  ['Aldona K.','2026-12','Labai švaru, profesionalu ir jaučiamas tikras rūpestis. Lina kantriai atsakė į visus klausimus.'],
+  ['Eglė D.','2026-11','Jau pusmetis lankausi reguliariai — pėdos dar niekada nebuvo tokios prižiūrėtos.'],
+  ['Neringa A.','2026-11','Nuospaudos kėlė skausmą kiekviename žingsnyje. Po vizito iškart pajutau palengvėjimą.'],
+  ['Vilma C.','2026-10','Šilta atmosfera ir kruopštus darbas. Ačiū, Lina!'],
+  ['Saulius M.','2026-09','Pirmą kartą daryta pedikiūra vyrui — jokio nepatogumo, viskas paaiškinta.'],
+  ['Inga F.','2026-08','Manikiūras ir pedikiūras vienu vizitu, labai patogu.'],
+  ['Renata O.','2026-07','Kiek per trumpai, norėjosi daugiau laiko konsultacijai, bet rezultatu patenkinta.'],
+  ['Danguolė H.','2026-06','Rekomenduoju — tikslu, švaru, malonu.'],
+  ['Agnė U.','2026-05','Lina labai dėmesinga detalėms. Grįšiu tikrai.']]};
+const DATA={many:{veneta:14,lina:9},few:{veneta:1,lina:2},empty:{veneta:0,lina:4}};
+const VARIANTS={A:'Homepage section · tabs per specialist',B:'Homepage section · side-by-side columns → full page',C:'Inside “Mūsų komanda” · strip under each specialist',D:'Homepage teaser band → dedicated /atsiliepimai page'};
+const q=new URLSearchParams(location.search);
+let variant=VARIANTS[q.get('variant')]?q.get('variant'):'A', data=DATA[q.get('data')]?q.get('data'):'many';
+let tab='veneta', shown={veneta:3,lina:3}, page={veneta:1,lina:1};
+const MONTHS=['sausis','vasaris','kovas','balandis','gegužė','birželis','liepa','rugpjūtis','rugsėjis','spalis','lapkritis','gruodis'];
+const fmt=d=>{const[y,m]=d.split('-');return `${y} m. ${MONTHS[+m-1]}`};
+const revs=id=>POOL[id].slice(0,DATA[data][id]);
+const av=(id,s)=>`<img class="avatar" src="${IMG[id]}" alt="" width="${s}" height="${s}" style="width:${s}px;height:${s}px">`;
+const word=n=>n%10===1&&n%100!==11?'atsiliepimas':(n%10>=2&&n%10<=9&&(n%100<11||n%100>19))?'atsiliepimai':'atsiliepimų';
+const cta=(s,cls='btn-primary')=>`<a class="btn ${cls}" href="#" onclick="alert('→ forma: /atsiliepimai/rasyti?specialistas=${s.id}');return false">Parašyti atsiliepimą</a>`;
+const emptyBox=s=>`<div class="empty">Apie ${s.acc} atsiliepimų dar nėra.<br><br>${cta(s,'btn-ghost')}</div>`;
+const GROUNDS=['netikras arba ne paciento atsiliepimas','šlamštas ar reklama','įžeidžianti kalba','šmeižtas ar neteisėtas turinys','kitų asmenų asmens ar sveikatos duomenys'];
+const DISC_BODY=`<p>Skelbiame <b>visus</b> atsiliepimus — teigiamus ir neigiamus — iš karto, be atrankos. Atsiliepimas niekada nešalinamas dėl to, kad jis neigiamas.</p>
+<p>Netikriname, ar autorius tikrai lankėsi klinikoje: autorius pats patvirtina, kad lankėsi pas specialistę ir jam ne mažiau kaip 18 metų. Už atsiliepimus nieko nesiūlome.</p>
+<p>Atsiliepimą pašaliname tik dėl šių priežasčių:</p><ul>${GROUNDS.map(g=>`<li>${g}</li>`).join('')}</ul>
+<p>Autorius bet kada gali atšaukti sutikimą (nuoroda el. laiške) — tada atsiliepimas ištrinamas. Rodome tik vardą ir pavardės pirmąją raidę. <a href="#">Privatumo politika</a></p>`;
+const disclosure=()=>`<details class="disc"><summary>Kaip tvarkome atsiliepimus</summary>${DISC_BODY}</details>`;
+
+function aboutStub(inner){
+  return `<section class="stub" style="background:var(--cream)"><div class="container">
+  <div class="stub-note">[About.tsx — “Mūsų komanda”, condensed stand-in; real section unchanged]</div>
+  <div class="label">Mūsų komanda</div><h2>Patirtis, kuria galima pasitikėti</h2>
+  <div class="about-grid" style="margin-top:2rem">${SPECS.map(s=>`<div>
+    <div class="about-card"><img src="${IMG[s.id]}" alt=""><div><h3>${s.name}</h3><p style="margin:0">${s.title}. Bio, kompetencijos, telefonas…</p></div></div>
+    ${inner?inner(s):''}</div>`).join('')}</div>
+  ${inner?`<div class="footnote">Atsiliepimus skelbiame iš karto ir nešaliname dėl to, kad jie neigiami. <a href="#" onclick="this.nextElementSibling.hidden=!this.nextElementSibling.hidden;return false" style="color:var(--terra)">Kaip tvarkome atsiliepimus</a><div hidden class="disc-box" style="margin-top:.75rem">${DISC_BODY}</div></div>`:''}
+  </div></section>`;
+}
+function card(r){return `<figure class="card" style="margin:0"><div class="qm">&ldquo;</div><blockquote class="quote">${r[2]}</blockquote><figcaption class="meta"><b>${r[0]}</b> · ${fmt(r[1])}</figcaption></figure>`}
+
+function A(){
+  const s=SPECS.find(x=>x.id===tab), rs=revs(s.id), n=shown[s.id];
+  return `<section class="A"><div class="container">
+  <div class="label">Atsiliepimai</div><h2>Ką sako pacientai</h2>
+  <div class="tabs" role="tablist">${SPECS.map(x=>`<button class="tab" role="tab" aria-selected="${x.id===tab}" onclick="tab='${x.id}';render()">${av(x.id,44)}<span>${x.short}</span><span class="n">${revs(x.id).length}</span></button>`).join('')}</div>
+  <div class="panel-head">${av(s.id,84)}<div class="grow"><h3 style="margin:0">${s.name}</h3><div class="meta">${rs.length} ${word(rs.length)}</div></div>${rs.length?cta(s):''}</div>
+  ${rs.length?`<div class="grid3">${rs.slice(0,n).map(card).join('')}</div>
+   ${rs.length>n?`<div class="more"><button class="btn btn-ghost" onclick="shown['${s.id}']+=6;render()">Rodyti daugiau (${rs.length-n})</button></div>`:''}`:emptyBox(s)}
+  ${disclosure()}
+  </div></section>`;
+}
+function B(){
+  return `<section class="B"><div class="container">
+  <div class="label">Atsiliepimai</div><h2>Ką sako pacientai</h2>
+  <div class="cols">${SPECS.map(s=>{const rs=revs(s.id);return `<div>
+    <div class="col-head">${av(s.id,68)}<div><h3 style="margin:0">${s.name}</h3><div class="meta">${rs.length} ${word(rs.length)}</div></div></div>
+    ${rs.length?rs.slice(0,3).map(r=>`<blockquote class="bq"><p class="quote">${r[2]}</p><div class="meta"><b>${r[0]}</b> · ${fmt(r[1])}</div></blockquote>`).join(''):emptyBox(s)}
+    ${rs.length?`<div class="col-foot">${rs.length>3?`<a href="#" onclick="alert('→ /atsiliepimai#${s.id}');return false">Visi ${rs.length} ${word(rs.length)} →</a>`:''}${cta(s,'btn-ghost')}</div>`:''}
+  </div>`}).join('')}</div>
+  <div class="disc-line">Skelbiame visus atsiliepimus iš karto ir nešaliname dėl to, kad jie neigiami. <a href="#" onclick="alert('→ /atsiliepimai#taisykles');return false">Kaip tvarkome atsiliepimus</a></div>
+  </div></section>`;
+}
+function C(){
+  return aboutStub(s=>{const rs=revs(s.id);return `<div class="c-head"><span class="t">Atsiliepimai (${rs.length})</span>${rs.length?`<a href="#" onclick="alert('→ forma: /atsiliepimai/rasyti?specialistas=${s.id}');return false">Parašyti atsiliepimą →</a>`:''}</div>
+   ${rs.length?`<div class="strip">${rs.map(r=>`<div class="chip"><p class="quote">${r[2]}</p><div class="meta"><b>${r[0]}</b> · ${fmt(r[1])}</div></div>`).join('')}</div>`:`<div class="empty" style="margin-top:1rem;padding:1.25rem">Atsiliepimų dar nėra. <a href="#" style="color:var(--terra)" onclick="return false">Būkite pirmas →</a></div>`}`});
+}
+function D(){
+  const total=SPECS.reduce((a,s)=>a+revs(s.id).length,0);
+  const latest=SPECS.flatMap(s=>revs(s.id).map(r=>[...r,s])).sort((a,b)=>b[1].localeCompare(a[1]))[0];
+  const PER=5;
+  return `<section class="teaser"><div class="container"><div class="row">
+   <div class="faces">${SPECS.map(s=>av(s.id,64)).join('')}</div>
+   <div class="grow"><div class="big">${total} ${word(total)} apie Venetą ir Liną</div>
+   ${latest?`<p class="quote">„${latest[2]}“ — ${latest[0]} apie ${latest[3].acc}</p>`:''}</div>
+   <a class="btn btn-primary" href="#atsiliepimai-page">Skaityti atsiliepimus →</a></div></div></section>
+  <div class="pagebreak" id="atsiliepimai-page">↓ separate page: /atsiliepimai ↓</div>
+  <section class="page"><div class="container">
+   <div class="label">Atsiliepimai</div><h1 style="font-size:3rem">Pacientų atsiliepimai</h1>
+   <div class="disc-box"><b style="color:var(--soil)">Kaip tvarkome atsiliepimus</b>${DISC_BODY}</div>
+   <div class="jump">${SPECS.map(s=>`<a href="#sp-${s.id}">${av(s.id,36)}${s.short} (${revs(s.id).length})</a>`).join('')}</div>
+   ${SPECS.map(s=>{const rs=revs(s.id),pages=Math.max(1,Math.ceil(rs.length/PER)),p=Math.min(page[s.id],pages);return `<div class="spec" id="sp-${s.id}">
+     <div class="spec-head">${av(s.id,110)}<div class="grow"><h2 style="font-size:2.2rem;margin:0">${s.name}</h2><div class="meta">${s.title} · ${rs.length} ${word(rs.length)}</div></div>${cta(s)}</div>
+     ${rs.length?`<div class="list">${rs.slice((p-1)*PER,p*PER).map(r=>`<div class="item"><div class="meta"><b>${r[0]}</b><br>${fmt(r[1])}</div><p class="quote">${r[2]}</p></div>`).join('')}</div>
+     ${pages>1?`<div class="pager">${Array.from({length:pages},(_,i)=>`<button class="${i+1===p?'on':''}" onclick="page['${s.id}']=${i+1};render()">${i+1}</button>`).join('')}</div>`:''}`:emptyBox(s)}
+   </div>`}).join('')}
+  </div></section>`;
+}
+
+function render(){
+  document.getElementById('about').innerHTML = variant==='C' ? C() : aboutStub(null);
+  document.getElementById('reviews').innerHTML = variant==='A'?A():variant==='B'?B():variant==='D'?D():'<section class="stub"><div class="container"><div class="stub-note">[Testimonials.tsx removed — reviews live inside “Mūsų komanda” above]</div></div></section>';
+  document.getElementById('lbl').textContent=`${variant} · ${VARIANTS[variant]}`;
+  document.getElementById('data').innerHTML='data: '+Object.keys(DATA).map(k=>`<button class="${k===data?'on':''}" onclick="setData('${k}')">${k}</button>`).join('');
+  document.getElementById('state').textContent=`variant=${variant} data=${data} · Veneta ${DATA[data].veneta} / Lina ${DATA[data].lina} reviews · newest first`;
+  const u=new URL(location);u.searchParams.set('variant',variant);u.searchParams.set('data',data);history.replaceState(null,'',u);
+}
+function setData(k){data=k;shown={veneta:3,lina:3};page={veneta:1,lina:1};render()}
+function cycle(d){const ks=Object.keys(VARIANTS);variant=ks[(ks.indexOf(variant)+d+ks.length)%ks.length];render()}
+document.getElementById('prev').onclick=()=>cycle(-1);document.getElementById('next').onclick=()=>cycle(1);
+addEventListener('keydown',e=>{if(e.target.closest('input,textarea,[contenteditable]'))return;if(e.key==='ArrowLeft')cycle(-1);if(e.key==='ArrowRight')cycle(1)});
+render();
+</script>
+</body>
+</html>
