@@ -74,6 +74,7 @@ export interface Config {
     bookings: Booking;
     'availability-windows': AvailabilityWindow;
     'audit-log': AuditLog;
+    practitioners: Practitioner;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -88,6 +89,7 @@ export interface Config {
     bookings: BookingsSelect<false> | BookingsSelect<true>;
     'availability-windows': AvailabilityWindowsSelect<false> | AvailabilityWindowsSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
+    practitioners: PractitionersSelect<false> | PractitionersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -324,6 +326,61 @@ export interface AuditLog {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "practitioners".
+ */
+export interface Practitioner {
+  id: number;
+  name: string;
+  photo: number | Media;
+  /**
+   * Pvz. „Podologė" arba „Įkūrėja, podologė".
+   */
+  title?: string | null;
+  bio?: {
+    root: {
+      type: string;
+      children: {
+        type: any;
+        version: number;
+        [k: string]: unknown;
+      }[];
+      direction: ('ltr' | 'rtl') | null;
+      format: 'left' | 'start' | 'center' | 'right' | 'end' | 'justify' | '';
+      indent: number;
+      version: number;
+    };
+    [k: string]: unknown;
+  } | null;
+  /**
+   * Trumpų privalumų sąrašas, rodomas kortelėje.
+   */
+  credentials?:
+    | {
+        credential: string;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Mažesnis skaičius rodomas pirmiau.
+   */
+  order?: number | null;
+  /**
+   * Rodomas svetainėje. Neaktyvus specialistas paslepiamas, bet jo duomenys išsaugomi.
+   */
+  active?: boolean | null;
+  /**
+   * Paslaugos, kurių šis specialistas NETEIKIA. Tuščias sąrašas — teikia visas aktyvias paslaugas (nauja paslauga siūloma automatiškai, nebent ją čia pažymėsite).
+   */
+  excludedServices?: (number | Service)[] | null;
+  /**
+   * Neprivaloma. Susieja specialistą su prisijungimo paskyra.
+   */
+  user?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
 export interface PayloadKv {
@@ -373,6 +430,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'audit-log';
         value: number | AuditLog;
+      } | null)
+    | ({
+        relationTo: 'practitioners';
+        value: number | Practitioner;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -536,6 +597,28 @@ export interface AuditLogSelect<T extends boolean = true> {
   action?: T;
   booking?: T;
   note?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "practitioners_select".
+ */
+export interface PractitionersSelect<T extends boolean = true> {
+  name?: T;
+  photo?: T;
+  title?: T;
+  bio?: T;
+  credentials?:
+    | T
+    | {
+        credential?: T;
+        id?: T;
+      };
+  order?: T;
+  active?: T;
+  excludedServices?: T;
+  user?: T;
   updatedAt?: T;
   createdAt?: T;
 }
