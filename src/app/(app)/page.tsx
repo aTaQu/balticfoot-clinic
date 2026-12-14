@@ -12,7 +12,6 @@ import Quote from '@/components/Quote'
 import About from '@/components/About'
 import PractitionersTeam from '@/components/PractitionersTeam'
 import Gallery from '@/components/Gallery'
-import Testimonials from '@/components/Testimonials'
 import Contact from '@/components/Contact'
 import BookingWizard from '@/components/BookingWizard/BookingWizard'
 import Footer from '@/components/Footer'
@@ -104,7 +103,6 @@ export default async function Home() {
         ) : (
           <About phone={settings.phone} />
         )}
-        <Testimonials />
         <Gallery />
         <Quote />
         <BookingWizard services={bookableServices} phone={settings.phone} />
