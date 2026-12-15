@@ -75,6 +75,7 @@ export interface Config {
     'availability-windows': AvailabilityWindow;
     'audit-log': AuditLog;
     practitioners: Practitioner;
+    reviews: Review;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -90,6 +91,7 @@ export interface Config {
     'availability-windows': AvailabilityWindowsSelect<false> | AvailabilityWindowsSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     practitioners: PractitionersSelect<false> | PractitionersSelect<true>;
+    reviews: ReviewsSelect<false> | ReviewsSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -380,6 +382,38 @@ export interface Practitioner {
   createdAt: string;
 }
 /**
+ * Atsiliepimai skelbiami iš karto. Jų turinio redaguoti ar ištrinti negalima.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews".
+ */
+export interface Review {
+  id: number;
+  practitioner: number | Practitioner;
+  firstName?: string | null;
+  /**
+   * Neskelbiama — viešai rodoma tik pirmoji raidė.
+   */
+  surname?: string | null;
+  /**
+   * Neskelbiamas.
+   */
+  email?: string | null;
+  text?: string | null;
+  status: 'published' | 'removed' | 'erased';
+  consentAt?: string | null;
+  consentVersion?: string | null;
+  withdrawalTokenHash?: string | null;
+  removedAt?: string | null;
+  removedBy?: (number | null) | User;
+  removalReason?: ('fake' | 'spam' | 'offensive' | 'unlawful' | 'third_party_data' | 'author_withdrawal') | null;
+  removalNote?: string | null;
+  restoredAt?: string | null;
+  restoredBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
  * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "payload-kv".
  */
@@ -434,6 +468,10 @@ export interface PayloadLockedDocument {
     | ({
         relationTo: 'practitioners';
         value: number | Practitioner;
+      } | null)
+    | ({
+        relationTo: 'reviews';
+        value: number | Review;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -619,6 +657,29 @@ export interface PractitionersSelect<T extends boolean = true> {
   active?: T;
   excludedServices?: T;
   user?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "reviews_select".
+ */
+export interface ReviewsSelect<T extends boolean = true> {
+  practitioner?: T;
+  firstName?: T;
+  surname?: T;
+  email?: T;
+  text?: T;
+  status?: T;
+  consentAt?: T;
+  consentVersion?: T;
+  withdrawalTokenHash?: T;
+  removedAt?: T;
+  removedBy?: T;
+  removalReason?: T;
+  removalNote?: T;
+  restoredAt?: T;
+  restoredBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }
