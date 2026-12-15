@@ -147,7 +147,7 @@ describe('getHomepageReviewGroups', () => {
     expect(groups.map((g) => g.specialist.id)).toEqual([emptyId, manyId])
   })
 
-  it('orders the whole list by `order` ascending', async () => {
+  it('orders the whole list by `order` ascending, unset `order` last', async () => {
     const all = await getHomepageReviewGroups(payload)
     const orders = await payload.find({
       collection: PRACTITIONERS,
@@ -155,8 +155,11 @@ describe('getHomepageReviewGroups', () => {
       depth: 0,
       limit: 100,
     })
-    const orderOf = new Map(orders.docs.map((d) => [d.id, (d as { order?: number }).order ?? 0]))
-    const sequence = all.map((g) => orderOf.get(g.specialist.id) ?? 0)
+    // Other suites' Specialistai may have no `order`; those sort after every set one.
+    const orderOf = new Map(
+      orders.docs.map((d) => [d.id, (d as { order?: number | null }).order ?? Infinity]),
+    )
+    const sequence = all.map((g) => orderOf.get(g.specialist.id) ?? Infinity)
     expect(sequence).toEqual([...sequence].sort((a, b) => a - b))
   })
 
