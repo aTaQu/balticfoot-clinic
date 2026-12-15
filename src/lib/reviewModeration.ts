@@ -31,6 +31,7 @@ interface ReviewRow {
   status: string
   practitioner: number | { id: number } | null
   removedAt?: string | null
+  text?: string | null
 }
 
 const relId = (v: unknown): number | null =>
@@ -134,6 +135,12 @@ export async function restoreReview(
 
   if (review.status !== 'removed') {
     return { error: `Negalima grąžinti atsiliepimo, kurio būsena „${review.status}“.`, status: 409 }
+  }
+  // R6 (#51): a purged review is a tombstone with its content blanked; restoring
+  // it would publish an empty review. The window check below already refuses it
+  // (purge only runs past the window) — this makes it structural.
+  if (review.text == null) {
+    return { error: 'Atsiliepimo turinys jau ištrintas — jo grąžinti nebegalima.', status: 409 }
   }
   if (!isWithinRestoreWindow(review.removedAt)) {
     return { error: 'Grąžinimo laikotarpis (30 d.) jau baigėsi.', status: 409 }

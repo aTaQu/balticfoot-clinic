@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
+import { purgeRemovedReviews } from '@/lib/reviewPurge'
+import { resolveProfile } from '@/lib/profile'
 
 export const dynamic = 'force-dynamic'
 
@@ -34,5 +36,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     deleted++
   }
 
-  return NextResponse.json({ deleted })
+  // R6 (#51): blank removed reviews past the 30-day restore window, keeping the
+  // tombstone. Only where reviews are on — elsewhere the collection is unregistered.
+  const purged = resolveProfile().reviews ? await purgeRemovedReviews(payload) : 0
+
+  return NextResponse.json({ deleted, purged })
 }
