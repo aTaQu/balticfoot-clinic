@@ -2,8 +2,10 @@ import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest
 import { getPayload, type Payload } from 'payload'
 import configPromise from '@payload-config'
 import * as emailMod from './notifications/email'
-import { removeReview, restoreReview } from './reviewModeration'
+import { removeReview, restoreReview, withdrawConsent, WITHDRAWAL_NOT_FOUND_MESSAGE } from './reviewModeration'
 import { REVIEW_RESTORE_WINDOW_DAYS } from './reviewRules'
+import { REVIEW_PERSONAL_FIELDS } from './reviewErasure'
+import { generateWithdrawalToken } from './reviews'
 
 /**
  * Review moderation — Pašalinimas / Grąžinimas (spec #43 "Moderation module",
@@ -51,11 +53,12 @@ async function createPractitioner(name: string, user: number | null) {
   return doc.id as number
 }
 
-async function createReview(practitioner: number, local = 'ruta') {
+async function createReview(practitioner: number, local = 'ruta', withdrawalTokenHash?: string) {
   const doc = await payload.create({
     collection: REVIEWS,
     data: {
       practitioner,
+      withdrawalTokenHash,
       firstName: 'Rūta',
       surname: 'Žukauskienė',
       email: `${local}${TEST_DOMAIN}`,
@@ -87,13 +90,37 @@ async function auditLogCount() {
 }
 
 async function cleanup() {
-  // Local API bypasses `access.delete: false` — test cleanup only.
+  // Local API bypasses `access.delete: false` — test cleanup only. Erased rows
+  // have no email any more, so the throwaway Specialistai are the marker too.
   await payload.delete({ collection: REVIEWS, where: { email: { like: TEST_DOMAIN } } })
+  const ids = [ownPractitionerId, unlinkedPractitionerId].filter((id) => id != null)
+  if (ids.length) await payload.delete({ collection: REVIEWS, where: { practitioner: { in: ids } } })
+}
+
+/** Asserts the review is an erased tombstone: personal content gone, record kept. */
+function expectErasedTombstone(review: Record<string, unknown>, practitioner: number) {
+  expect(review.status).toBe('erased')
+  for (const field of REVIEW_PERSONAL_FIELDS) expect(review[field] ?? null).toBeNull()
+  expect(review).toMatchObject({
+    practitioner,
+    removalReason: 'author_withdrawal',
+    consentVersion: 'test',
+  })
+  expect(review.consentAt).toBeTruthy()
+  expect(review.removedAt).toBeTruthy()
 }
 
 beforeAll(async () => {
   payload = await getPayload({ config: configPromise })
   // Leftovers from an aborted run.
+  const stale = await payload.find({
+    collection: PRACTITIONERS,
+    where: { name: { like: PRACTITIONER_PREFIX } },
+    depth: 0,
+  })
+  for (const p of stale.docs) {
+    await payload.delete({ collection: REVIEWS, where: { practitioner: { equals: p.id } } })
+  }
   await cleanup()
   await payload.delete({ collection: PRACTITIONERS, where: { name: { like: PRACTITIONER_PREFIX } } })
   await payload.delete({ collection: 'users', where: { email: { like: TEST_DOMAIN } } })
@@ -158,7 +185,7 @@ describe('removeReview', () => {
     expect(review.removalNote ?? null).toBeNull()
   })
 
-  it('accepts every neutral ground except author withdrawal', async () => {
+  it('accepts every neutral hide ground (author withdrawal erases instead — see below)', async () => {
     for (const reason of ['fake', 'spam', 'offensive', 'unlawful', 'third_party_data']) {
       const id = await createReview(unlinkedPractitionerId, `g-${reason.replace(/_/g, '-')}`)
       const result = await removeReview(payload, id, selfId, reason)
@@ -172,13 +199,6 @@ describe('removeReview', () => {
       const result = await removeReview(payload, id, selfId, reason)
       expect('error' in result && result.status).toBe(400)
     }
-    expect((await getReview(id)).status).toBe('published')
-  })
-
-  it('refuses author withdrawal here (R5 adds the erase path) and leaves the review published', async () => {
-    const id = await createReview(unlinkedPractitionerId)
-    const result = await removeReview(payload, id, selfId, 'author_withdrawal')
-    expect('error' in result && result.status).toBe(400)
     expect((await getReview(id)).status).toBe('published')
   })
 
@@ -208,6 +228,136 @@ describe('removeReview', () => {
   it('returns 404 for a non-existent review', async () => {
     const result = await removeReview(payload, 999999999, selfId, 'spam')
     expect('error' in result && result.status).toBe(404)
+  })
+})
+
+describe('removeReview — autoriaus atšaukimas (staff-handled consent withdrawal)', () => {
+  it('erases at once: → erased, personal content blanked, tombstone kept, removedBy = staff', async () => {
+    const { hash } = generateWithdrawalToken()
+    const id = await createReview(ownPractitionerId, 'ruta', hash)
+    const before = Date.now()
+
+    const result = await removeReview(payload, id, otherId, 'author_withdrawal', 'Paciento laiškas 12-14')
+
+    expect(result).toEqual({ review: { id, status: 'erased' } })
+    const review = await getReview(id)
+    expectErasedTombstone(review, ownPractitionerId)
+    // Staff processed it → who is recorded; the note is blanked like all content.
+    expect(review.removedBy).toBe(otherId)
+    expect(new Date(review.removedAt as string).getTime()).toBeGreaterThanOrEqual(before - 1000)
+  })
+
+  it('also erases a review that is already removed (hidden) — withdrawal overrides the hide', async () => {
+    const id = await createReview(unlinkedPractitionerId)
+    await removeReview(payload, id, selfId, 'spam', 'Reklama')
+
+    const result = await removeReview(payload, id, otherId, 'author_withdrawal')
+
+    expect(result).toEqual({ review: { id, status: 'erased' } })
+    const review = await getReview(id)
+    expectErasedTombstone(review, unlinkedPractitionerId)
+    expect(review.removedBy).toBe(otherId)
+  })
+
+  it('is not restorable', async () => {
+    const id = await createReview(unlinkedPractitionerId)
+    await removeReview(payload, id, selfId, 'author_withdrawal')
+
+    const result = await restoreReview(payload, id, otherId)
+
+    expect('error' in result && result.status).toBe(409)
+    expectErasedTombstone(await getReview(id), unlinkedPractitionerId)
+  })
+
+  it('returns 409 for an already erased review', async () => {
+    const id = await createReview(unlinkedPractitionerId)
+    await removeReview(payload, id, selfId, 'author_withdrawal')
+    const again = await removeReview(payload, id, otherId, 'author_withdrawal')
+    expect('error' in again && again.status).toBe(409)
+  })
+
+  it('self-exclusion: refuses an admin erasing a review about her own Specialistas', async () => {
+    const id = await createReview(ownPractitionerId)
+    const result = await removeReview(payload, id, selfId, 'author_withdrawal')
+    expect('error' in result && result.status).toBe(403)
+    const review = await getReview(id)
+    expect(review.status).toBe('published')
+    expect(review.text).toBe('Labai rūpestinga specialistė, viską aiškiai paaiškino.')
+  })
+
+  it('refuses a non-admin (staff) user', async () => {
+    const id = await createReview(unlinkedPractitionerId)
+    const result = await removeReview(payload, id, staffId, 'author_withdrawal')
+    expect('error' in result && result.status).toBe(403)
+    expect((await getReview(id)).status).toBe('published')
+  })
+})
+
+describe('withdrawConsent (self-service link)', () => {
+  it('erases at once: → erased, personal content + token hash blanked, tombstone kept, removedBy null', async () => {
+    const { token, hash } = generateWithdrawalToken()
+    const id = await createReview(ownPractitionerId, 'ruta', hash)
+    const before = Date.now()
+
+    const result = await withdrawConsent(payload, token)
+
+    expect(result).toEqual({ ok: true })
+    const review = await getReview(id)
+    expectErasedTombstone(review, ownPractitionerId)
+    expect(review.withdrawalTokenHash ?? null).toBeNull()
+    expect(review.removedBy ?? null).toBeNull()
+    expect(new Date(review.removedAt as string).getTime()).toBeGreaterThanOrEqual(before - 1000)
+  })
+
+  it('erases a review that is currently removed (hidden) too', async () => {
+    const { token, hash } = generateWithdrawalToken()
+    const id = await createReview(unlinkedPractitionerId, 'ruta', hash)
+    await removeReview(payload, id, selfId, 'spam', 'Reklama')
+
+    expect(await withdrawConsent(payload, token)).toEqual({ ok: true })
+    const review = await getReview(id)
+    expectErasedTombstone(review, unlinkedPractitionerId)
+    expect(review.removedBy ?? null).toBeNull()
+  })
+
+  it('a reused token fails with the neutral result and changes nothing', async () => {
+    const { token, hash } = generateWithdrawalToken()
+    const id = await createReview(ownPractitionerId, 'ruta', hash)
+    await withdrawConsent(payload, token)
+    const erased = await getReview(id)
+
+    const again = await withdrawConsent(payload, token)
+
+    expect(again).toEqual({ error: WITHDRAWAL_NOT_FOUND_MESSAGE, status: 404 })
+    expect(await getReview(id)).toEqual(erased)
+  })
+
+  it('an unknown token fails neutrally (same result as a used one) and touches no review', async () => {
+    const { hash } = generateWithdrawalToken()
+    const id = await createReview(ownPractitionerId, 'ruta', hash)
+
+    for (const token of [generateWithdrawalToken().token, '', '   ', 'x'.repeat(5000), hash]) {
+      expect(await withdrawConsent(payload, token)).toEqual({
+        error: WITHDRAWAL_NOT_FOUND_MESSAGE,
+        status: 404,
+      })
+    }
+    // Passing the stored HASH as the token must not match (it gets hashed again).
+    const review = await getReview(id)
+    expect(review.status).toBe('published')
+    expect(review.withdrawalTokenHash).toBe(hash)
+  })
+
+  it('erases only the review the token belongs to', async () => {
+    const a = generateWithdrawalToken()
+    const b = generateWithdrawalToken()
+    const idA = await createReview(ownPractitionerId, 'a', a.hash)
+    const idB = await createReview(ownPractitionerId, 'b', b.hash)
+
+    await withdrawConsent(payload, a.token)
+
+    expect((await getReview(idA)).status).toBe('erased')
+    expect(await getReview(idB)).toMatchObject({ status: 'published', email: `b${TEST_DOMAIN}` })
   })
 })
 
@@ -292,6 +442,20 @@ describe('restoreReview', () => {
 })
 
 describe('side effects', () => {
+  it('withdrawal (both paths) writes no AuditLog rows and sends no email', async () => {
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    const { token, hash } = generateWithdrawalToken()
+    await createReview(ownPractitionerId, 'w1', hash)
+    const staffHandled = await createReview(ownPractitionerId, 'w2')
+    const logsBefore = await auditLogCount()
+
+    expect(await withdrawConsent(payload, token)).toEqual({ ok: true })
+    expect('error' in (await removeReview(payload, staffHandled, otherId, 'author_withdrawal'))).toBe(false)
+
+    expect(await auditLogCount()).toBe(logsBefore)
+    expect(spy).not.toHaveBeenCalled()
+  })
+
   it('remove and restore write no AuditLog rows and send no email', async () => {
     const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
     const id = await createReview(ownPractitionerId)

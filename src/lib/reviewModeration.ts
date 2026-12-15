@@ -1,9 +1,12 @@
 import type { Payload } from 'payload'
 import { isRemovalReason, isWithinRestoreWindow, mayModerateReview } from './reviewRules'
+import { blankReviewContent } from './reviewErasure'
+import { hashWithdrawalToken } from './reviews'
 
 /**
- * Review moderation — Pašalinimas (remove) and Grąžinimas (restore). Spec #43
- * "Moderation module", ticket R4 (#49); decisions #40 in docs/DECISIONS.md.
+ * Review moderation — Pašalinimas (remove), Grąžinimas (restore) and Sutikimo
+ * atšaukimas (consent withdrawal). Spec #43 "Moderation module", tickets R4
+ * (#49) and R5 (#50); decisions #40 in docs/DECISIONS.md.
  *
  * Same shape as `bookingActions`: functions over a `Payload` instance returning a
  * result union, so the admin routes stay thin. Writes through the local API —
@@ -25,6 +28,18 @@ const PRACTITIONERS = 'practitioners' as any
 export type ReviewModerationResult =
   | { review: { id: number; status: string } }
   | { error: string; status: 400 | 403 | 404 | 409 }
+
+export type WithdrawConsentResult = { ok: true } | { error: string; status: 404 }
+
+/**
+ * The one answer for an unknown, malformed or already-used token — the caller
+ * learns nothing about whether a review ever existed.
+ */
+export const WITHDRAWAL_NOT_FOUND_MESSAGE =
+  'Ši nuoroda negalioja arba atsiliepimas jau ištrintas.'
+
+/** Tokens are 43 base64url characters; anything far longer is not one of ours. */
+const MAX_TOKEN_LENGTH = 200
 
 interface ReviewRow {
   id: number
@@ -92,15 +107,28 @@ export async function removeReview(
   if (!isRemovalReason(reason)) {
     return { error: 'Pasirinkite vieną iš nustatytų pašalinimo pagrindų.', status: 400 }
   }
-  // Consent withdrawal erases immediately (→ `erased`); that path arrives with
-  // R5 (#50). Until then it is refused rather than mis-handled as a 30-day hide.
-  if (reason === 'author_withdrawal') {
-    return { error: 'Autoriaus atšaukimas dar nepalaikomas.', status: 400 }
-  }
-
+  // Self-exclusion applies to BOTH grounds (#40): "the reviewer asked me" is
+  // exactly the claim a specialist could otherwise use on a review of herself.
   const loaded = await loadForModeration(payload, reviewId, userId)
   if ('error' in loaded) return loaded
   const { review } = loaded
+
+  // Autoriaus atšaukimas = a staff-handled consent withdrawal (an emailed
+  // request): erase at once (→ `erased`), not a 30-day hide. Also valid on a
+  // review that is already hidden (`removed`) — withdrawal overrides the hide.
+  // The note is not kept: blanking clears `removalNote` with the rest.
+  if (reason === 'author_withdrawal') {
+    if (review.status !== 'published' && review.status !== 'removed') {
+      return { error: `Negalima ištrinti atsiliepimo, kurio būsena „${review.status}“.`, status: 409 }
+    }
+    const erased = await blankReviewContent(payload, reviewId, {
+      status: 'erased',
+      removedAt: new Date().toISOString(),
+      removedBy: userId,
+      removalReason: 'author_withdrawal',
+    })
+    return { review: erased }
+  }
 
   if (review.status !== 'published') {
     return { error: `Negalima pašalinti atsiliepimo, kurio būsena „${review.status}“.`, status: 409 }
@@ -156,4 +184,45 @@ export async function restoreReview(
   })
 
   return { review: { id: updated.id as number, status: updated.status as string } }
+}
+
+/**
+ * Sutikimo atšaukimas via the reviewer's emailed link (R5 #50; GDPR Art. 17(1)(b)
+ * "without undue delay", Art. 7(3) "as easy as giving consent"). Hashes the raw
+ * token, finds the review by its stored hash and erases it at once: `erased`,
+ * personal content and the token hash blanked (so the link is single-use),
+ * `removedBy` null (the reviewer did it, not staff). No self-exclusion — the
+ * token proves the reviewer's mailbox, not a staff login — and no email/AuditLog.
+ *
+ * Works on a `published` or `removed` (hidden) review. A purged or erased review
+ * has no hash any more, so its link falls through to the neutral result, the
+ * same one an unknown or malformed token gets.
+ */
+export async function withdrawConsent(payload: Payload, token: unknown): Promise<WithdrawConsentResult> {
+  const notFound = { error: WITHDRAWAL_NOT_FOUND_MESSAGE, status: 404 as const }
+  if (typeof token !== 'string') return notFound
+  const trimmed = token.trim()
+  if (trimmed === '' || trimmed.length > MAX_TOKEN_LENGTH) return notFound
+
+  const found = await payload.find({
+    collection: REVIEWS,
+    where: {
+      and: [
+        { withdrawalTokenHash: { equals: hashWithdrawalToken(trimmed) } },
+        { status: { in: ['published', 'removed'] } },
+      ],
+    },
+    depth: 0,
+    limit: 1,
+  })
+  const review = found.docs[0] as { id: number } | undefined
+  if (!review) return notFound
+
+  await blankReviewContent(payload, review.id, {
+    status: 'erased',
+    removedAt: new Date().toISOString(),
+    removedBy: null,
+    removalReason: 'author_withdrawal',
+  })
+  return { ok: true }
 }
