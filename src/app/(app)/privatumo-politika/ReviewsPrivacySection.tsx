@@ -20,7 +20,8 @@ export default function ReviewsPrivacySection({
 }) {
   return (
     <>
-      <h2>{number}. Atsiliepimai apie specialistes</h2>
+      {/* Anchor: the review form links here (/privatumo-politika/#atsiliepimai). */}
+      <h2 id="atsiliepimai">{number}. Atsiliepimai apie specialistes</h2>
       <p>
         Svetainėje galite palikti atsiliepimą apie mūsų specialistę. Šiame skyriuje
         aprašoma, kaip tvarkome atsiliepimų duomenis. Jie tvarkomi atskirai nuo vizitų

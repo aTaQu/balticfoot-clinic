@@ -7,6 +7,7 @@ export type EmailTemplate =
   | 'new-booking-alert'
   | 'booking-cancelled-alert'
   | 'contact-enquiry-alert'
+  | 'new-review-alert'
 
 export interface BookingEmailData {
   patientName: string
@@ -49,6 +50,15 @@ export interface ContactEnquiryAlertEmailData {
   message: string
 }
 
+export interface NewReviewAlertEmailData {
+  practitionerName: string
+  /** Public form "Vardas P." — the alert carries no surname or email. */
+  reviewerName: string
+  text: string
+  /** Direct link to the review in the admin. */
+  adminUrl: string
+}
+
 export type EmailData =
   | BookingEmailData
   | BookingRejectedEmailData
@@ -56,3 +66,4 @@ export type EmailData =
   | NewBookingAlertEmailData
   | BookingCancelledAlertEmailData
   | ContactEnquiryAlertEmailData
+  | NewReviewAlertEmailData

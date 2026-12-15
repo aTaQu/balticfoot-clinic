@@ -12,6 +12,7 @@ import { BookingCancelledEmail } from './templates/BookingCancelledEmail'
 import { BookingReminderEmail } from './templates/BookingReminderEmail'
 import { NewBookingAlertEmail } from './templates/NewBookingAlertEmail'
 import { BookingCancelledAlertEmail } from './templates/BookingCancelledAlertEmail'
+import { NewReviewAlertEmail } from './templates/NewReviewAlertEmail'
 
 const BASE = {
   patientName: 'Jonas Jonaitis',
@@ -21,7 +22,7 @@ const BASE = {
   clinicPhone: '+370 699 80980',
 }
 
-const [r0, r1, r2, r3, r4, r5, r6] = await Promise.all([
+const [r0, r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
   render(BookingReceivedEmail(BASE)),
   render(BookingConfirmedEmail(BASE)),
   render(BookingRejectedEmail({ ...BASE, rejectionReason: 'Pasirinktas laikas užimtas.' })),
@@ -29,6 +30,7 @@ const [r0, r1, r2, r3, r4, r5, r6] = await Promise.all([
   render(BookingReminderEmail(BASE)),
   render(NewBookingAlertEmail({ ...BASE, patientPhone: '+370 600 00001', patientEmail: 'jonas@example.com', patientNotes: 'Kairys didysis pirštas.' })),
   render(BookingCancelledAlertEmail({ patientName: BASE.patientName, serviceName: BASE.serviceName, date: BASE.date, time: BASE.time, cancellationReason: 'Veneta serga, kabinetas uždarytas.' })),
+  render(NewReviewAlertEmail({ practitionerName: 'Lina Bagarauskienė', reviewerName: 'Rūta Ž.', text: 'Labai rūpestinga specialistė, viską aiškiai paaiškino.', adminUrl: 'https://www.podologija-siauliai.lt/admin/collections/reviews/1' })),
 ])
 
 const templates = [
@@ -39,6 +41,7 @@ const templates = [
   { name: 'BookingReminderEmail',       html: r4 },
   { name: 'NewBookingAlertEmail',       html: r5 },
   { name: 'BookingCancelledAlertEmail', html: r6 },
+  { name: 'NewReviewAlertEmail',        html: r7 },
 ]
 
 let passed = true

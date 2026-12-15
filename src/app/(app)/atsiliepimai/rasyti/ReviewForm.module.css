@@ -1,0 +1,161 @@
+.page {
+  background: var(--cream);
+}
+
+.inner {
+  max-width: 680px;
+  padding: 8rem 0 6rem;
+}
+
+.title {
+  font-family: var(--font-cormorant);
+  font-size: clamp(2rem, 4vw, 2.8rem);
+  font-weight: 600;
+  color: var(--soil);
+  margin-bottom: 1rem;
+}
+
+.intro {
+  font-size: 0.95rem;
+  color: var(--stone);
+  line-height: 1.7;
+  margin-bottom: 0.5rem;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+}
+
+.group label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--stone);
+  letter-spacing: 0.02em;
+}
+
+.group input,
+.group select,
+.group textarea {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1.5px solid rgba(107, 94, 82, 0.18);
+  border-radius: 8px;
+  background: #fff;
+  font-family: var(--font-dm-sans), 'DM Sans', sans-serif;
+  font-size: 1rem;
+  color: var(--soil);
+  transition: border-color 0.2s, box-shadow 0.2s;
+  resize: vertical;
+}
+
+.group input:focus,
+.group select:focus,
+.group textarea:focus {
+  outline: none;
+  border-color: var(--terra);
+  box-shadow: 0 0 0 3px rgba(181, 103, 61, 0.12);
+}
+
+.inputError {
+  border-color: var(--error) !important;
+  box-shadow: 0 0 0 3px rgba(185, 74, 60, 0.12) !important;
+}
+
+.hint,
+.counter {
+  font-size: 0.8rem;
+  font-weight: 400;
+  color: var(--stone);
+  opacity: 0.85;
+}
+
+.error {
+  font-size: 0.82rem;
+  color: var(--error);
+}
+
+.consent {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.checkbox {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  font-size: 0.9rem;
+  line-height: 1.55;
+  color: var(--soil);
+  cursor: pointer;
+}
+
+.checkbox input {
+  margin-top: 0.25rem;
+  width: 1.05rem;
+  height: 1.05rem;
+  flex-shrink: 0;
+  accent-color: var(--terra);
+}
+
+.consent a {
+  color: var(--terra);
+}
+
+/* Off-screen rather than display:none — some bots skip hidden inputs. */
+.honeypot {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.apiError {
+  font-size: 0.9rem;
+  color: var(--error);
+}
+
+.submit {
+  align-self: flex-start;
+}
+
+.success {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.success h2 {
+  font-family: var(--font-cormorant);
+  font-size: 1.8rem;
+  color: var(--soil);
+}
+
+.success p {
+  color: var(--stone);
+}
+
+@media (max-width: 640px) {
+  .row {
+    grid-template-columns: 1fr;
+  }
+  .inner {
+    padding: 6rem 0 4rem;
+  }
+}

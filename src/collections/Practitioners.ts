@@ -1,5 +1,10 @@
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
 import { resolveProfile } from '../lib/profile'
+
+/** Shown when deleting a Specialistas who has reviews (#39): deactivate instead. */
+export const PRACTITIONER_HAS_REVIEWS_MESSAGE =
+  'Šis specialistas turi atsiliepimų, todėl jo ištrinti negalima — pažymėkite jį neaktyviu ' +
+  '(nuimkite varnelę „Aktyvus“). Atsiliepimai liks išsaugoti, bet nebus rodomi.'
 
 /**
  * Practitioners (Specialistai) — the podologist as ONE record that is both the
@@ -34,6 +39,25 @@ export const Practitioners: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'title', 'order', 'active'],
+  },
+  hooks: {
+    beforeDelete: [
+      // A review's `practitioner` is required, while Payload's relationship FK
+      // is ON DELETE SET NULL — deleting a reviewed Specialistas would fail as a
+      // raw constraint error (or orphan her reviews). Block it with a clear
+      // message instead (#39). Counts reviews in ANY status: removed/erased
+      // tombstones are evidence and must keep their Specialistas.
+      async ({ req, id }) => {
+        if (!profile.reviews) return
+        const { totalDocs } = await req.payload.count({
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          collection: 'reviews' as any,
+          where: { practitioner: { equals: id } },
+          req,
+        })
+        if (totalDocs > 0) throw new APIError(PRACTITIONER_HAS_REVIEWS_MESSAGE, 400, undefined, true)
+      },
+    ],
   },
   fields: [
     {

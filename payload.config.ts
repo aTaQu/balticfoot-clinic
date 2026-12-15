@@ -17,6 +17,7 @@ import { Practitioners } from './src/collections/Practitioners'
 import { PractitionerSchedules } from './src/collections/PractitionerSchedules'
 import { PractitionerTimeOff } from './src/collections/PractitionerTimeOff'
 import { Clients } from './src/collections/Clients'
+import { Reviews } from './src/collections/Reviews'
 import { ClinicSettings } from './src/globals/ClinicSettings'
 import { registersPractitioners, resolveProfile } from './src/lib/profile'
 
@@ -47,6 +48,8 @@ const collections = [
   ...(registersPractitioners(profile) ? [Practitioners] : []),
   ...(profile.scheduleMode === 'grafikas' ? [PractitionerSchedules, PractitionerTimeOff] : []),
   ...(profile.clients ? [Clients] : []),
+  // Atsiliepimai (map #37): per-specialist patient reviews.
+  ...(profile.reviews ? [Reviews] : []),
 ]
 
 const configPromise = buildConfig({

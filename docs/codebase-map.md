@@ -50,10 +50,12 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/sitemap.xml` | `src/app/sitemap.ts` | Auto-generated; active services + published posts |
 | `/robots.txt` | `src/app/robots.ts` | Allow all, disallow `/admin` |
 | `/rezervacija` | `src/app/(app)/rezervacija/page.tsx` | Dynamic, reads `?service=` param |
+| `/atsiliepimai/rasyti` | `src/app/(app)/atsiliepimai/rasyti/page.tsx` (+ colocated `ReviewForm.tsx`) | Dynamic; review form, `?specialistas=<practitioner id>` preselects; 404 unless `profile.reviews` |
 | `/admin/[[...segments]]` | `src/app/(payload)/admin/[[...segments]]/page.tsx` | Payload admin UI |
 | `/api/availability` | `src/app/(app)/api/availability/route.ts` | `force-dynamic`, GET only |
 | `/api/availability/dates` | `src/app/(app)/api/availability/dates/route.ts` | `force-dynamic`, GET only, `?service=&from=&days=` → dates with a free slot |
 | `/api/bookings` | `src/app/(app)/api/bookings/route.ts` | `force-dynamic`, POST only |
+| `/api/reviews` | `src/app/(app)/api/reviews/route.ts` | `force-dynamic`, POST only; per-IP rate limit (3/h) → `submitReview`; `201 {ok:true}` (also for a honeypot drop), `429` when limited |
 | `/api/admin/bookings/[id]/confirm` | `src/app/(app)/api/admin/bookings/[id]/confirm/route.ts` | POST, requires Payload session |
 | `/api/admin/bookings/[id]/reject` | `src/app/(app)/api/admin/bookings/[id]/reject/route.ts` | POST, requires Payload session |
 | `/api/admin/bookings/[id]/cancel` | `src/app/(app)/api/admin/bookings/[id]/cancel/route.ts` | POST, requires Payload session |
@@ -80,7 +82,8 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `availability-windows` | `src/collections/AvailabilityWindows.ts` | `date`, `startTime`, `endTime`, `note`, `createdBy` (rel → users) — open windows (**Darbo laikai**); default-closed availability model |
 | `audit-log` | `src/collections/AuditLog.ts` | `user` (rel), `action` (confirmed\|rejected\|cancelled\|rescheduled\|slot_blocked\|slot_unblocked), `booking` (rel, optional), `note` — **read-only in admin** |
 | `media` | `src/collections/Media.ts` | Upload collection, 5 MB limit, stored in `/public/media` |
-| `practitioners` | `src/collections/Practitioners.ts` | `name`, `photo` (rel → media), `title`, `bio`, `credentials`, `order`, `active`, `excludedServices` (hidden unless `multiPractitioner`), `user` (rel → users) — **Specialistai**; registered when `multiPractitioner \|\| reviews` (`registersPractitioners` in `src/lib/profile.ts`). Šiauliai: Veneta + Lina seeded as review targets only (`seeds/siauliai.ts`); `About.tsx` still hardcoded |
+| `practitioners` | `src/collections/Practitioners.ts` | `name`, `photo` (rel → media), `title`, `bio`, `credentials`, `order`, `active`, `excludedServices` (hidden unless `multiPractitioner`), `user` (rel → users) — **Specialistai**; `beforeDelete` blocks deleting one who has reviews (LT "pažymėkite neaktyviu"); registered when `multiPractitioner \|\| reviews` (`registersPractitioners` in `src/lib/profile.ts`). Šiauliai: Veneta + Lina seeded as review targets only (`seeds/siauliai.ts`); `About.tsx` still hardcoded |
+| `reviews` | `src/collections/Reviews.ts` | `practitioner` (rel, required), `firstName`, `surname`/`email` (private), `text`, `status` (published\|removed\|erased), `consentAt`, `consentVersion`, `withdrawalTokenHash` (hidden, never readable), `removedAt/By`, `removalReason` (6 grounds), `removalNote`, `restoredAt/By` — **Atsiliepimai**; registered when `profile.reviews`. Create/update/delete all `false` through Payload (only `src/lib/reviews.ts` creates, via local API); read = logged-in staff |
 | `clinic-settings` | `src/globals/ClinicSettings.ts` | `clinicName`, `phone`, `email`, `address`, `workingHoursStart/End` (**advertising-only** since the inversion), `slotIntervalMinutes` ('15'\|'30'\|'60'), `openDays` (**advertising-only**) |
 
 **How to fetch in a Server Component:**
@@ -163,6 +166,7 @@ formatDate(d: Date): string   // "15 Balandis 2026 (pirmadienis)"
 ```ts
 formatDateLT(isoDate: string): string        // "2026-04-15" → "2026 m. balandžio 15 d."
 formatDuration(minutes: number): string      // 90 → "1,5 val."
+formatMonthYearLT(input: string | Date): string // "2026-12-14" / ISO timestamp (read in Europe/Vilnius) → "2026 m. gruodis"
 ```
 
 ### `src/lib/availability.ts`
@@ -183,6 +187,31 @@ createBooking(payload, input: CreateBookingInput): Promise<CreateBookingResult>
 // CreateBookingResult = { booking: { id, date, timeSlot, serviceName } } | { error: string, status: 400|404|409 }
 ```
 Validates → re-checks availability (race guard) → creates `pending` booking → fire-and-forget notifications.
+
+### `src/lib/reviewRules.ts` (pure — shared by the review form and `submitReview`)
+```ts
+validateReviewInput(input: ReviewInput): { ok: true, value } | { ok: false, errors: ReviewFieldErrors }  // LT messages keyed by field
+containsLink(text: string): boolean             // scheme / www. / bare domain on a TLD allow-list
+formatReviewerName(firstName, surname): string  // "Rūta Ž."
+normaliseReviewEmail(email: string): string     // trim + lowercase
+REVIEW_TEXT_MIN = 20, REVIEW_TEXT_MAX = 1000
+REVIEW_CONSENT_TEXTS, REVIEW_CONSENT_VERSION    // bump the version whenever a consent text changes
+REVIEW_REMOVAL_REASONS, REVIEW_STATUSES          // select options (schema + R4)
+```
+
+### `src/lib/reviews.ts`
+```ts
+submitReview(payload, input: SubmitReviewInput): Promise<SubmitReviewResult>
+// SubmitReviewResult = { review: { id | null } } | { error, status: 400|404|409, fieldErrors? }
+generateWithdrawalToken(): { token, hash }   hashWithdrawalToken(token): string  // SHA-256 hex
+```
+Honeypot → fake success (id null, nothing stored) → input rules → active Specialistas → one `published` per normalised email per Specialistas (409) → create `published` with `consentAt`/`consentVersion`/token hash → fire-and-forget `new-review-alert` to `notificationEmails`.
+
+### `src/lib/rateLimiter.ts`
+```ts
+createRateLimiter({ limit, windowMs, now? }): { hit(key): boolean, size(): number }  // in-memory sliding window
+clientIp(headers: Headers): string  // first X-Forwarded-For, else X-Real-IP, else 'unknown'
+```
 
 ### `src/lib/schedule.ts`
 ```ts
@@ -215,7 +244,7 @@ Each: validates state transition → updates booking → writes AuditLog → fir
 ```ts
 sendEmail(template: EmailTemplate, to: string, data: EmailData): Promise<void>
 ```
-Both functions catch and log — never rethrow. `EmailTemplate` = `'booking-received' | 'booking-confirmed' | 'booking-rejected' | 'booking-reminder' | 'new-booking-alert' | 'booking-cancelled-alert' | 'contact-enquiry-alert'`.
+Catches and logs — never rethrows. `EmailTemplate` = `'booking-received' | 'booking-confirmed' | 'booking-rejected' | 'booking-cancelled' | 'booking-reminder' | 'new-booking-alert' | 'booking-cancelled-alert' | 'contact-enquiry-alert' | 'new-review-alert'`.
 
 ### `src/app/(app)/api/admin/parseAdminRequest.ts`
 ```ts
@@ -232,6 +261,7 @@ Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in re
 - **DB cleanup**: `afterEach` deletes test records by the test date field
 - **Audit-log queries**: use `depth: 0` to get IDs, not populated objects
 - **Config**: `fileParallelism: false` in `vitest.config.ts` — integration tests share a real DB
+- **From a git worktree** (`.claude/worktrees/<name>`, which the devcontainer sees under `/workspaces/podologija/.claude/worktrees/`): run the main checkout's binaries with the worktree as cwd, e.g. `docker exec -w <worktree> <container> sh -c 'DATABASE_URI=postgresql://postgres@localhost:5432/<scratch_db> PAYLOAD_SECRET=… RESEND_API_KEY=test /workspaces/podologija/node_modules/.bin/vitest run'`. Use a scratch DB (`createdb`) so the worktree's schema push never touches the shared `podologija` dev DB. From Git Bash, set `MSYS_NO_PATHCONV=1` or `-w` gets mangled.
 
 ---
 
@@ -242,7 +272,7 @@ Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in re
 | `email.ts` | `sendEmail(template, to, data)` — renders + sends via Resend singleton |
 | `types.ts` | `EmailTemplate` union, `EmailData` variants |
 | `styles.ts` | Shared inline style tokens for all email templates |
-| `templates/` | 7 React Email components (received, confirmed, rejected, reminder, new-booking alert, cancelled alert, contact enquiry alert) |
+| `templates/` | 9 React Email components (received, confirmed, rejected, cancelled, reminder, new-booking alert, cancelled alert, contact enquiry alert, new-review alert) |
 | `smoke-test.ts` | Run with `npx tsx src/lib/notifications/smoke-test.ts` — no API keys needed |
 
 ---
