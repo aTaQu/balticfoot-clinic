@@ -400,3 +400,19 @@ Implemented the submission tracer bullet of spec #43 (decisions #39–#41). No n
   - this migration's own `down` returns exactly the pre-R2 schema.
 
   `migrate:create` is still broken, so the migration is hand-written per the T6/T7 recipe.
+
+## R4 (#49) — Review moderation (remove / restore) — implemented 2026-12-15
+
+Implemented the #40 moderation decision as ticket R4 (spec #43 *Moderation module*, *Admin*, *Routes*). No new product decisions; these are implementation choices made while building to the spec.
+
+- **`src/lib/reviewModeration.ts`** (`removeReview`, `restoreReview`) has the `bookingActions` shape: a result union over a `Payload` instance, with thin routes `POST /api/admin/reviews/[id]/{remove,restore}` via `parseAdminRequest`. It writes through the local API, since the collection denies every update through Payload's API. **No AuditLog rows and no emails**; both are asserted by tests.
+- **The rules are pure helpers in `reviewRules.ts`:** `isRemovalReason`, `isWithinRestoreWindow`, `mayModerateReview` and `REVIEW_RESTORE_WINDOW_DAYS`. The server module is the authority. `ReviewActions` imports the same helpers only to hide buttons, so the UI and the server can't disagree.
+- **"Any admin" is enforced literally: `users.role === 'admin'`.** A `staff` login gets 403 from both actions, as well as an admin acting on a review about the Specialistas linked to her own login (`practitioners.user`). Veneta and Lina are both seeded as `admin`, so neither is locked out. A Specialistas with no linked login can be moderated by every admin.
+- **The order of checks:** ground (400), then who (403), then state (409). An invalid ground is refused before any lookup. A 403 is returned even for a review in a state the user couldn't act on anyway, so a self-excluded admin learns nothing about the review's state.
+- **The *autoriaus atšaukimas* ground is refused (400) until R5.** Consent withdrawal must erase at once (→ `erased`). Treating it as a 30-day hide would keep personal data the reviewer asked to erase, so `removeReview` rejects that ground, and the `ReviewActions` select doesn't offer it. R5 adds the erase branch to `removeReview` and the option to the select.
+- **Restore clears the removal fields** (`removedAt/By`, `removalReason`, `removalNote`) and sets `restoredAt/By`, as #40 specifies. The row keeps only the latest restore; there is no history of earlier removals. The window is open while `now < removedAt + 30 days`. An `erased` review is never restorable (409).
+- **Remove only acts on a `published` review (409 otherwise)**, so removing twice can't overwrite the first removal's who, when and why. A blank note is stored as null.
+- **`ReviewActions` is a `ui` field** (`reviewActions`), the same pattern `BookingActions` uses. It has no column, so there is **no migration and no type change**. To apply self-exclusion it reads the current user via `useAuth()` and the Specialistas' linked login via REST (`/api/practitioners/<id>?depth=0`). It renders nothing until that lookup resolves, so the buttons never flash on a review about the user herself.
+- **The admin list needed no config change.** `practitioner` and `status` were already default columns, and Payload's native list filter builder covers both. A test asserts that a logged-in admin can filter by Specialistas and status with access enforced.
+- **`parseAdminRequest` now also returns a generic `id`.** It is the same value as `bookingId`, which the booking routes keep using unchanged.
+- **The import map was regenerated, then patched by hand.** `generate:importmap` under the default Šiauliai profile drops the Vilnius-only `ClientPicker` entry, so that line is kept by hand. Anyone regenerating it later must do the same.

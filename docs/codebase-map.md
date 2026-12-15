@@ -59,6 +59,8 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/api/admin/bookings/[id]/confirm` | `src/app/(app)/api/admin/bookings/[id]/confirm/route.ts` | POST, requires Payload session |
 | `/api/admin/bookings/[id]/reject` | `src/app/(app)/api/admin/bookings/[id]/reject/route.ts` | POST, requires Payload session |
 | `/api/admin/bookings/[id]/cancel` | `src/app/(app)/api/admin/bookings/[id]/cancel/route.ts` | POST, requires Payload session |
+| `/api/admin/reviews/[id]/remove` | `src/app/(app)/api/admin/reviews/[id]/remove/route.ts` | POST `{ reason, note? }`, requires Payload session → `removeReview` |
+| `/api/admin/reviews/[id]/restore` | `src/app/(app)/api/admin/reviews/[id]/restore/route.ts` | POST, requires Payload session → `restoreReview` |
 | `/api/admin/schedule` | `src/app/(app)/api/admin/schedule/route.ts` | GET, requires Payload session, `?from=YYYY-MM-DD&days=1-14` |
 | `/api/contact` | `src/app/(app)/api/contact/route.ts` | POST only, no auth, no DB writes |
 | `/api/cron/reminders` | `src/app/(app)/api/cron/reminders/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, returns `{ sent, failed }` |
@@ -83,7 +85,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `audit-log` | `src/collections/AuditLog.ts` | `user` (rel), `action` (confirmed\|rejected\|cancelled\|rescheduled\|slot_blocked\|slot_unblocked), `booking` (rel, optional), `note` — **read-only in admin** |
 | `media` | `src/collections/Media.ts` | Upload collection, 5 MB limit, stored in `/public/media` |
 | `practitioners` | `src/collections/Practitioners.ts` | `name`, `photo` (rel → media), `title`, `bio`, `credentials`, `order`, `active`, `excludedServices` (hidden unless `multiPractitioner`), `user` (rel → users) — **Specialistai**; `beforeDelete` blocks deleting one who has reviews (LT "pažymėkite neaktyviu"); registered when `multiPractitioner \|\| reviews` (`registersPractitioners` in `src/lib/profile.ts`). Šiauliai: Veneta + Lina seeded as review targets only (`seeds/siauliai.ts`); `About.tsx` still hardcoded |
-| `reviews` | `src/collections/Reviews.ts` | `practitioner` (rel, required), `firstName`, `surname`/`email` (private), `text`, `status` (published\|removed\|erased), `consentAt`, `consentVersion`, `withdrawalTokenHash` (hidden, never readable), `removedAt/By`, `removalReason` (6 grounds), `removalNote`, `restoredAt/By` — **Atsiliepimai**; registered when `profile.reviews`. Create/update/delete all `false` through Payload (only `src/lib/reviews.ts` creates, via local API); read = logged-in staff |
+| `reviews` | `src/collections/Reviews.ts` | `practitioner` (rel, required), `firstName`, `surname`/`email` (private), `text`, `status` (published\|removed\|erased), `consentAt`, `consentVersion`, `withdrawalTokenHash` (hidden, never readable), `removedAt/By`, `removalReason` (6 grounds), `removalNote`, `restoredAt/By` — **Atsiliepimai**; registered when `profile.reviews`. Create/update/delete all `false` through Payload (only `src/lib/reviews.ts` creates, via local API; only `src/lib/reviewModeration.ts` removes/restores); read = logged-in staff; `reviewActions` ui field renders `ReviewActions` |
 | `clinic-settings` | `src/globals/ClinicSettings.ts` | `clinicName`, `phone`, `email`, `address`, `workingHoursStart/End` (**advertising-only** since the inversion), `slotIntervalMinutes` ('15'\|'30'\|'60'), `openDays` (**advertising-only**) |
 
 **How to fetch in a Server Component:**
@@ -112,6 +114,7 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 | `Gallery` | Photo gallery | none |
 | `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day, phone CTA when none | `services`, `preselectedSlug?`, `phone` |
 | `BookingActions` | Payload admin `AfterFields` — confirm/reject/cancel buttons | rendered via `admin.components.edit.AfterFields` in `Bookings` collection |
+| `ReviewActions` | Payload admin — Pašalinti (required ground select + optional note) / Grąžinti (only within 30 days); hidden for non-admins and on reviews about the user's own Specialistas | `ui` field `reviewActions` in `Reviews` collection |
 | `WeekSchedule` | Payload admin `AfterDashboard` — 7-day widget: open windows (blue) + confirmed bookings (green); empty days show **Uždaryta** | registered via `admin.components.afterDashboard` in `payload.config.ts` |
 | `ScrollRevealInit` | Mounts scroll-reveal animations | none |
 
@@ -197,7 +200,19 @@ normaliseReviewEmail(email: string): string     // trim + lowercase
 REVIEW_TEXT_MIN = 20, REVIEW_TEXT_MAX = 1000
 REVIEW_CONSENT_TEXTS, REVIEW_CONSENT_VERSION    // bump the version whenever a consent text changes
 REVIEW_REMOVAL_REASONS, REVIEW_STATUSES          // select options (schema + R4)
+isRemovalReason(v): boolean                      // one of the six grounds (no "kita")
+REVIEW_RESTORE_WINDOW_DAYS = 30
+isWithinRestoreWindow(removedAt, now?): boolean  // now < removedAt + 30 d
+mayModerateReview({ role, userId, practitionerUserId }): boolean  // admin, and not her own Specialistas
 ```
+
+### `src/lib/reviewModeration.ts`
+```ts
+removeReview(payload, id, userId, reason, note?): Promise<ReviewModerationResult>
+restoreReview(payload, id, userId): Promise<ReviewModerationResult>
+// ReviewModerationResult = { review: { id, status } } | { error, status: 400|403|404|409 }
+```
+Remove: ground check (400; `author_withdrawal` refused until R5) → self-exclusion (403) → `published` only (409) → `removed` + `removedAt/By`, `removalReason`, `removalNote`. Restore: self-exclusion → `removed` only, within 30 days (409) → `published`, removal fields cleared, `restoredAt/By` set. No AuditLog, no emails.
 
 ### `src/lib/reviews.ts`
 ```ts
@@ -248,7 +263,7 @@ Catches and logs — never rethrows. `EmailTemplate` = `'booking-received' | 'bo
 
 ### `src/app/(app)/api/admin/parseAdminRequest.ts`
 ```ts
-parseAdminRequest(request, params): Promise<{ payload, userId: number, bookingId: number } | { response: NextResponse }>
+parseAdminRequest(request, params): Promise<{ payload, userId: number, id: number, bookingId: number } | { response: NextResponse }>
 ```
 Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in result` to short-circuit on 401/400.
 
