@@ -416,3 +416,33 @@ Implemented the #40 moderation decision as ticket R4 (spec #43 *Moderation modul
 - **The admin list needed no config change.** `practitioner` and `status` were already default columns, and Payload's native list filter builder covers both. A test asserts that a logged-in admin can filter by Specialistas and status with access enforced.
 - **`parseAdminRequest` now also returns a generic `id`.** It is the same value as `bookingId`, which the booking routes keep using unchanged.
 - **The import map was regenerated, then patched by hand.** `generate:importmap` under the default Šiauliai profile drops the Vilnius-only `ClientPicker` entry, so that line is kept by hand. Anyone regenerating it later must do the same.
+
+## R5 (#50) — Consent withdrawal (Sutikimo atšaukimas) — implemented 2026-12-15
+
+Implemented the withdrawal half of #40/#41 as ticket R5 (spec #43 *Moderation module*, *Emails*, *Routes*). No new product decisions; these are implementation choices made while building to the spec.
+
+- **Blanking is one shared helper, in its own module: `blankReviewContent` in `src/lib/reviewErasure.ts`.** It nulls `REVIEW_PERSONAL_FIELDS` (`firstName`, `surname`, `email`, `text`, `removalNote`, `withdrawalTokenHash`) in **one** local-API write, together with any tombstone fields the caller passes (`status`, `removedAt`, `removedBy`, `removalReason`). A review is therefore never left half-erased. The personal fields are spread last, so a caller can't keep one by passing it as a tombstone field. R5's two erase paths use it, and R6's purge reuses it with no tombstone argument, which leaves `status: 'removed'`. It was committed on its own before the rest of R5.
+- **The raw token travels in the URL fragment: `/atsiliepimai/atsaukti-sutikima#<token>`.** This goes beyond "GET never erases":
+  - a browser never sends the fragment to the server, so the token stays out of access logs and `Referer` headers;
+  - a link-preview fetch has nothing it could act on.
+  
+  The page reads the token client-side, clears it from the address bar, and POSTs it only when the reviewer clicks confirm. The page is `noindex` and `no-referrer`. It costs a JS dependency, which is accepted because the confirm step needs a client POST anyway. The page never looks the token up on load: the spec asks that opening it only shows a confirm button, and the result ("Atsiliepimas ištrintas" or the neutral "Nuoroda nebegalioja") comes from the POST.
+- **`POST /api/reviews/withdraw` has no GET handler.** A test asserts there is no `GET`/`HEAD` export: Next answers both with 405 before the DB is touched. That test is how the "GET never erases" criterion is checked, even though thin routes are otherwise left untested.
+- **One neutral answer for every failure.** An unknown, used, missing, overlong (> 200 chars) or non-string token, or a body that isn't JSON, gets the same `404 { error: WITHDRAWAL_NOT_FOUND_MESSAGE }`, so the response never reveals whether a review existed. There's **no rate limiter** on this route: the token is 256 random bits, so guessing is pointless.
+- **The token is single-use because its hash is blanked with the content.** A second click finds no row. The lookup also requires `status` to be `published` or `removed`. A purged tombstone (R6) has no hash either, so its old link falls through to the neutral result.
+- **Withdrawal works on a `removed` (hidden) review too, by both paths**, as the spec lifecycle requires (`published`/`removed` → `erased`). It overwrites the earlier removal's `removedAt/By` and `removalReason`, so the tombstone records the final action. In the admin, a `removed` review gets an extra "Ištrinti dabar (autoriaus atšaukimas)" button, because the remove form is only shown for `published`.
+- **Tombstone values for each erase path:**
+  - **Self-service link:** `removedBy` null, `removalReason: author_withdrawal`, `removedAt` = now.
+  - **Staff path:** `removedBy` = the staff member who processed the emailed request.
+  
+  The staff note is accepted but not kept, because blanking clears `removalNote`. In the admin, the note field is hidden for that ground and the action asks for confirmation.
+- **Self-exclusion runs before the ground branches** in `removeReview`. A Specialistas therefore can't erase a review about herself by saying "the reviewer asked me" (#40).
+- **The `review-published` receipt** goes fire-and-forget from `submitReview` to the normalised email. It contains:
+  - the first name (no surname);
+  - the Specialistas;
+  - the review text, so the reviewer has a record of it;
+  - the withdrawal link;
+  - the public clinic email as a fallback if the link is lost or no longer works.
+  
+  The address is unverified (#41), so a typo sends the receipt to a stranger. That stranger would see only public text plus a first name, and could withdraw the review. This follows from the no-double-opt-in choice that goes to the lawyer launch gate. The template is in the notification smoke test.
+- **No migration and no type changes.** No column or collection changed (the `reviews` schema is R2's), and no new admin component path was added, so the import map was not regenerated.
