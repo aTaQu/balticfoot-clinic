@@ -13,6 +13,7 @@ import { BookingReminderEmail } from './templates/BookingReminderEmail'
 import { NewBookingAlertEmail } from './templates/NewBookingAlertEmail'
 import { BookingCancelledAlertEmail } from './templates/BookingCancelledAlertEmail'
 import { NewReviewAlertEmail } from './templates/NewReviewAlertEmail'
+import { ReviewPublishedEmail } from './templates/ReviewPublishedEmail'
 
 const BASE = {
   patientName: 'Jonas Jonaitis',
@@ -22,7 +23,7 @@ const BASE = {
   clinicPhone: '+370 699 80980',
 }
 
-const [r0, r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
+const [r0, r1, r2, r3, r4, r5, r6, r7, r8] = await Promise.all([
   render(BookingReceivedEmail(BASE)),
   render(BookingConfirmedEmail(BASE)),
   render(BookingRejectedEmail({ ...BASE, rejectionReason: 'Pasirinktas laikas užimtas.' })),
@@ -31,6 +32,7 @@ const [r0, r1, r2, r3, r4, r5, r6, r7] = await Promise.all([
   render(NewBookingAlertEmail({ ...BASE, patientPhone: '+370 600 00001', patientEmail: 'jonas@example.com', patientNotes: 'Kairys didysis pirštas.' })),
   render(BookingCancelledAlertEmail({ patientName: BASE.patientName, serviceName: BASE.serviceName, date: BASE.date, time: BASE.time, cancellationReason: 'Veneta serga, kabinetas uždarytas.' })),
   render(NewReviewAlertEmail({ practitionerName: 'Lina Bagarauskienė', reviewerName: 'Rūta Ž.', text: 'Labai rūpestinga specialistė, viską aiškiai paaiškino.', adminUrl: 'https://www.podologija-siauliai.lt/admin/collections/reviews/1' })),
+  render(ReviewPublishedEmail({ reviewerFirstName: 'Rūta', practitionerName: 'Lina Bagarauskienė', text: 'Labai rūpestinga specialistė, viską aiškiai paaiškino.', withdrawalUrl: 'https://www.podologija-siauliai.lt/atsiliepimai/atsaukti-sutikima#token', clinicEmail: 'info@podologija-siauliai.lt' })),
 ])
 
 const templates = [
@@ -42,6 +44,7 @@ const templates = [
   { name: 'NewBookingAlertEmail',       html: r5 },
   { name: 'BookingCancelledAlertEmail', html: r6 },
   { name: 'NewReviewAlertEmail',        html: r7 },
+  { name: 'ReviewPublishedEmail',       html: r8 },
 ]
 
 let passed = true

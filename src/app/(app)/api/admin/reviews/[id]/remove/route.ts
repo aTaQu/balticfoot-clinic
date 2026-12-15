@@ -4,7 +4,10 @@ import { removeReview } from '@/lib/reviewModeration'
 
 export const dynamic = 'force-dynamic'
 
-/** Pašalinti (R4 #49): body `{ reason, note? }`. Rules live in `removeReview`. */
+/**
+ * Pašalinti (R4 #49): body `{ reason, note? }`. Rules live in `removeReview`; the
+ * `author_withdrawal` ground erases at once instead of hiding (R5 #50).
+ */
 export async function POST(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> },

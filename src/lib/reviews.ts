@@ -56,6 +56,20 @@ export function generateWithdrawalToken(): { token: string; hash: string } {
   return { token, hash: hashWithdrawalToken(token) }
 }
 
+/** Path of the withdrawal page (R5 #50) that the receipt email links to. */
+export const WITHDRAWAL_PATH = '/atsiliepimai/atsaukti-sutikima'
+
+/**
+ * The reviewer's Sutikimo atšaukimas link. The raw token sits in the URL
+ * FRAGMENT: browsers never send it to the server on GET, so it stays out of
+ * access logs and Referer headers, and a link-preview fetch cannot act on it.
+ * The page reads it client-side and POSTs it to `/api/reviews/withdraw` only
+ * when the reviewer confirms.
+ */
+export function withdrawalUrl(token: string): string {
+  return `${SITE_URL}${WITHDRAWAL_PATH}#${token}`
+}
+
 /** Practitioner ids are Postgres serials; anything else cannot match. */
 function parsePractitionerId(value: string | number): number | null {
   const n = typeof value === 'number' ? value : /^\d+$/.test(value.trim()) ? Number(value) : NaN
@@ -105,9 +119,8 @@ export async function submitReview(
   if (existing.totalDocs > 0) return { error: DUPLICATE_REVIEW_MESSAGE, status: 409 }
 
   // 5. Publish immediately (#41: no double opt-in), with the consent record.
-  //    The raw token is not sent yet — the receipt email with the withdrawal
-  //    link arrives with R5 (#50), which will pass `token` to it here.
-  const { hash: withdrawalTokenHash } = generateWithdrawalToken()
+  //    Only the token's hash is stored; the raw token goes into the receipt.
+  const { token, hash: withdrawalTokenHash } = generateWithdrawalToken()
   const review = await payload.create({
     collection: REVIEWS,
     overrideAccess: true,
@@ -124,8 +137,19 @@ export async function submitReview(
     },
   })
 
-  // 6. Fire-and-forget owner alert (#40). sendEmail never throws.
+  // 6. Fire-and-forget emails. sendEmail never throws.
   const settings = await payload.findGlobal({ slug: 'clinic-settings' })
+
+  //    Receipt to the reviewer with the single-use withdrawal link (R5 #50).
+  void sendEmail('review-published', email, {
+    reviewerFirstName: firstName,
+    practitionerName: practitioner.name,
+    text,
+    withdrawalUrl: withdrawalUrl(token),
+    clinicEmail: settings.email,
+  })
+
+  //    Owner alert (#40).
   for (const recipient of settings.notificationEmails) {
     void sendEmail('new-review-alert', recipient.email, {
       practitionerName: practitioner.name,

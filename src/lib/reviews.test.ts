@@ -4,6 +4,7 @@ import configPromise from '@payload-config'
 import * as emailMod from './notifications/email'
 import { submitReview, hashWithdrawalToken, type SubmitReviewInput } from './reviews'
 import { REVIEW_CONSENT_VERSION } from './reviewRules'
+import { withdrawConsent } from './reviewModeration'
 
 /**
  * `submitReview` (spec #43 "Review submission module", ticket R2 #47) —
@@ -158,6 +159,53 @@ describe('submitReview — valid submission', () => {
       expect(JSON.stringify(data)).not.toContain('Žukauskienė')
       expect(JSON.stringify(data)).not.toContain(TEST_DOMAIN)
     }
+  })
+})
+
+describe('submitReview — receipt email (review-published, R5 #50)', () => {
+  it('emails the reviewer a receipt whose withdrawal link carries the token matching the stored hash', async () => {
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+
+    await submitReview(payload, input({ email: `  RUTA${TEST_DOMAIN.toUpperCase()} ` }))
+
+    const receipts = spy.mock.calls.filter(([template]) => template === 'review-published')
+    expect(receipts).toHaveLength(1)
+    const [, to, data] = receipts[0]
+    expect(to).toBe(`ruta${TEST_DOMAIN}`) // the normalised address
+    expect(data).toMatchObject({
+      reviewerFirstName: 'Rūta',
+      practitionerName: `${PRACTITIONER_PREFIX} Aktyvi`,
+      text: 'Labai rūpestinga specialistė, viską aiškiai paaiškino.',
+    })
+    // The receipt is the reviewer's own mail, but carries no surname anyway.
+    expect(JSON.stringify(data)).not.toContain('Žukauskienė')
+
+    // The link puts the raw token in the URL fragment (never sent to the server
+    // on GET, never in access logs or Referer); its hash is what the row stores.
+    const url = new URL((data as { withdrawalUrl: string }).withdrawalUrl)
+    expect(url.pathname).toBe('/atsiliepimai/atsaukti-sutikima')
+    expect(url.search).toBe('')
+    const token = url.hash.slice(1)
+    expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/)
+    const { docs } = await reviewsByEmail(`ruta${TEST_DOMAIN}`)
+    expect(docs[0].withdrawalTokenHash).toBe(hashWithdrawalToken(token))
+  })
+
+  it('the emailed link withdraws the review end-to-end', async () => {
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    await submitReview(payload, input())
+    const [, , data] = spy.mock.calls.find(([template]) => template === 'review-published')!
+    const token = new URL((data as { withdrawalUrl: string }).withdrawalUrl).hash.slice(1)
+    const { docs } = await reviewsByEmail(`ruta${TEST_DOMAIN}`)
+    const id = docs[0].id
+
+    expect(await withdrawConsent(payload, token)).toEqual({ ok: true })
+
+    const review = await payload.findByID({ collection: REVIEWS, id, depth: 0 })
+    expect(review).toMatchObject({ status: 'erased', practitioner: activeId })
+    expect(review.email ?? null).toBeNull()
+    // Erased rows have no email: clean up by id.
+    await payload.delete({ collection: REVIEWS, id })
   })
 })
 

@@ -19,9 +19,7 @@ import {
  * (grounds, self-exclusion, 30-day window).
  */
 
-// Consent withdrawal erases immediately; that path arrives with R5 (#50) and the
-// server refuses it until then, so it is not offered here yet.
-const GROUNDS = REVIEW_REMOVAL_REASONS.filter((r) => r.value !== 'author_withdrawal')
+const WITHDRAWAL = 'author_withdrawal'
 
 const box = {
   padding: '1.5rem 0',
@@ -104,14 +102,21 @@ export function ReviewActionsAfterFields() {
     return null
   }
 
-  async function callAction(action: 'remove' | 'restore') {
+  async function callAction(action: 'remove' | 'restore', removal = { reason, note }) {
+    if (
+      action === 'remove' &&
+      removal.reason === WITHDRAWAL &&
+      !window.confirm('Atsiliepimas bus ištrintas negrįžtamai. Tęsti?')
+    ) {
+      return
+    }
     setLoading(true)
     setError(null)
     try {
       const res = await fetch(`/api/admin/reviews/${id}/${action}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: action === 'remove' ? JSON.stringify({ reason, note }) : undefined,
+        body: action === 'remove' ? JSON.stringify(removal) : undefined,
         credentials: 'include',
       })
       const json = await res.json()
@@ -145,15 +150,22 @@ export function ReviewActionsAfterFields() {
               style={control}
             >
               <option value="">— Pasirinkite pagrindą —</option>
-              {GROUNDS.map((g) => (
+              {REVIEW_REMOVAL_REASONS.map((g) => (
                 <option key={g.value} value={g.value}>
                   {g.label}
                 </option>
               ))}
             </select>
             <p style={hint}>Neigiamas atsiliepimas nėra pagrindas jį pašalinti.</p>
+            {reason === WITHDRAWAL && (
+              <p style={{ ...hint, color: 'var(--theme-error-500)' }}>
+                Autoriaus atšaukimas atsiliepimą ištrina iš karto ir negrįžtamai — grąžinti nebus
+                galima. Pastaba nesaugoma.
+              </p>
+            )}
           </div>
 
+          {reason !== WITHDRAWAL && (
           <div>
             <label htmlFor="review-removal-note" style={label}>
               Pastaba (neprivaloma)
@@ -167,6 +179,7 @@ export function ReviewActionsAfterFields() {
             />
             <p style={hint}>Nerašykite sveikatos duomenų ar kitos asmeninės informacijos.</p>
           </div>
+          )}
 
           <button
             type="button"
@@ -174,7 +187,7 @@ export function ReviewActionsAfterFields() {
             onClick={() => callAction('remove')}
             style={button('var(--theme-error-500)', !loading && Boolean(reason))}
           >
-            {loading ? 'Apdorojama…' : 'Pašalinti'}
+            {loading ? 'Apdorojama…' : reason === WITHDRAWAL ? 'Ištrinti' : 'Pašalinti'}
           </button>
         </div>
       )}
@@ -198,6 +211,24 @@ export function ReviewActionsAfterFields() {
         ) : (
           <p style={hint}>Grąžinimo laikotarpis ({REVIEW_RESTORE_WINDOW_DAYS} d.) baigėsi.</p>
         ))}
+
+      {status === 'removed' && (
+        // An emailed withdrawal request can concern a review that is already
+        // hidden: Autoriaus atšaukimas erases it now instead of after 30 days.
+        <div style={{ marginTop: '1.5rem' }}>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => callAction('remove', { reason: WITHDRAWAL, note: '' })}
+            style={button('var(--theme-error-500)', !loading)}
+          >
+            {loading ? 'Apdorojama…' : 'Ištrinti dabar (autoriaus atšaukimas)'}
+          </button>
+          <p style={hint}>
+            Autorius paprašė ištrinti atsiliepimą. Turinys ištrinamas iš karto ir negrįžtamai.
+          </p>
+        </div>
+      )}
     </div>
   )
 }
