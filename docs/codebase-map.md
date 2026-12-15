@@ -64,7 +64,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/api/admin/schedule` | `src/app/(app)/api/admin/schedule/route.ts` | GET, requires Payload session, `?from=YYYY-MM-DD&days=1-14` |
 | `/api/contact` | `src/app/(app)/api/contact/route.ts` | POST only, no auth, no DB writes |
 | `/api/cron/reminders` | `src/app/(app)/api/cron/reminders/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, returns `{ sent, failed }` |
-| `/api/cron/retention` | `src/app/(app)/api/cron/retention/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, deletes bookings older than 730 days, returns `{ deleted }` |
+| `/api/cron/retention` | `src/app/(app)/api/cron/retention/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, deletes bookings older than 730 days, then (where `profile.reviews`) purges `removed` reviews past the 30-day restore window via `purgeRemovedReviews`; returns `{ deleted, purged }` |
 | `/api/[...slug]` | `src/app/(payload)/api/[...slug]/route.ts` | Payload REST + GraphQL |
 
 **Route groups:**
@@ -212,7 +212,13 @@ removeReview(payload, id, userId, reason, note?): Promise<ReviewModerationResult
 restoreReview(payload, id, userId): Promise<ReviewModerationResult>
 // ReviewModerationResult = { review: { id, status } } | { error, status: 400|403|404|409 }
 ```
-Remove: ground check (400; `author_withdrawal` refused until R5) → self-exclusion (403) → `published` only (409) → `removed` + `removedAt/By`, `removalReason`, `removalNote`. Restore: self-exclusion → `removed` only, within 30 days (409) → `published`, removal fields cleared, `restoredAt/By` set. No AuditLog, no emails.
+Remove: ground check (400; `author_withdrawal` refused until R5) → self-exclusion (403) → `published` only (409) → `removed` + `removedAt/By`, `removalReason`, `removalNote`. Restore: self-exclusion → `removed` only, content not blanked by the purge, within 30 days (409) → `published`, removal fields cleared, `restoredAt/By` set. No AuditLog, no emails.
+
+### `src/lib/reviewPurge.ts`
+```ts
+purgeRemovedReviews(payload, now?): Promise<number>  // count purged
+```
+`removed` reviews with `removedAt` older than `REVIEW_RESTORE_WINDOW_DAYS` that still hold personal content → `blankReviewContent` (R5's shared helper in `reviewErasure.ts`). Status stays `removed`; the row is kept indefinitely as a tombstone. Run daily by `/api/cron/retention`.
 
 ### `src/lib/reviews.ts`
 ```ts
