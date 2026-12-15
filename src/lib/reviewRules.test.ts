@@ -4,6 +4,9 @@ import {
   REVIEW_TEXT_MIN,
   containsLink,
   formatReviewerName,
+  isRemovalReason,
+  isWithinRestoreWindow,
+  mayModerateReview,
   normaliseReviewEmail,
   validateReviewInput,
   type ReviewInput,
@@ -184,5 +187,38 @@ describe('formatReviewerName — "Vardas P."', () => {
 describe('normaliseReviewEmail', () => {
   it('trims and lowercases', () => {
     expect(normaliseReviewEmail('  Ruta@Example.COM ')).toBe('ruta@example.com')
+  })
+})
+
+describe('moderation rules (R4 #49)', () => {
+  const removedAt = '2099-03-01T10:00:00.000Z'
+  const at = (iso: string) => new Date(iso)
+
+  it('recognises exactly the six grounds as removal reasons', () => {
+    for (const r of ['fake', 'spam', 'offensive', 'unlawful', 'third_party_data', 'author_withdrawal'])
+      expect(isRemovalReason(r)).toBe(true)
+    for (const r of ['kita', 'other', '', null, undefined, 3, 'SPAM'])
+      expect(isRemovalReason(r)).toBe(false)
+  })
+
+  it('keeps the restore window open until exactly 30 days after removal', () => {
+    expect(isWithinRestoreWindow(removedAt, at('2099-03-01T10:00:00.000Z'))).toBe(true)
+    expect(isWithinRestoreWindow(removedAt, at('2099-03-31T09:59:59.999Z'))).toBe(true)
+    expect(isWithinRestoreWindow(removedAt, at('2099-03-31T10:00:00.000Z'))).toBe(false)
+    expect(isWithinRestoreWindow(removedAt, at('2099-04-15T10:00:00.000Z'))).toBe(false)
+  })
+
+  it('treats a missing or invalid removedAt as outside the window', () => {
+    expect(isWithinRestoreWindow(null, at(removedAt))).toBe(false)
+    expect(isWithinRestoreWindow('not a date', at(removedAt))).toBe(false)
+  })
+
+  it('lets any admin moderate, except reviews about her own Specialistas', () => {
+    expect(mayModerateReview({ role: 'admin', userId: 1, practitionerUserId: 2 })).toBe(true)
+    expect(mayModerateReview({ role: 'admin', userId: 1, practitionerUserId: null })).toBe(true)
+    expect(mayModerateReview({ role: 'admin', userId: 1, practitionerUserId: 1 })).toBe(false)
+    expect(mayModerateReview({ role: 'admin', userId: '1', practitionerUserId: 1 })).toBe(false)
+    expect(mayModerateReview({ role: 'staff', userId: 1, practitionerUserId: 2 })).toBe(false)
+    expect(mayModerateReview({ role: undefined, userId: 1, practitionerUserId: 2 })).toBe(false)
   })
 })

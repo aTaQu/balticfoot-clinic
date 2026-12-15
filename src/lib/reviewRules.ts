@@ -44,6 +44,44 @@ export const REVIEW_REMOVAL_REASONS = [
 
 export type ReviewRemovalReason = (typeof REVIEW_REMOVAL_REASONS)[number]['value']
 
+export function isRemovalReason(value: unknown): value is ReviewRemovalReason {
+  return REVIEW_REMOVAL_REASONS.some((r) => r.value === value)
+}
+
+// --- Moderation rules (R4 #49; decisions #40) -------------------------------
+// Pure, so the moderation module (the authority) and the admin `ReviewActions`
+// component (which only hides buttons) apply exactly the same rules.
+
+/** A removed review can be restored (Grąžinti) for this long; R6 purges it after. */
+export const REVIEW_RESTORE_WINDOW_DAYS = 30
+const RESTORE_WINDOW_MS = REVIEW_RESTORE_WINDOW_DAYS * 24 * 60 * 60 * 1000
+
+/** True while `now` is less than 30 days after `removedAt`. A missing/invalid date is outside. */
+export function isWithinRestoreWindow(
+  removedAt: string | Date | null | undefined,
+  now: Date = new Date(),
+): boolean {
+  if (!removedAt) return false
+  const t = new Date(removedAt).getTime()
+  if (Number.isNaN(t)) return false
+  return now.getTime() < t + RESTORE_WINDOW_MS
+}
+
+/**
+ * The self-exclusion rule (#40): any `admin` may remove or restore a review,
+ * except one about the Specialistas linked to her own login
+ * (`practitioners.user`). Non-admins never may.
+ */
+export function mayModerateReview(args: {
+  role: string | null | undefined
+  userId: number | string
+  practitionerUserId: number | string | null | undefined
+}): boolean {
+  if (args.role !== 'admin') return false
+  if (args.practitionerUserId == null) return true
+  return String(args.practitionerUserId) !== String(args.userId)
+}
+
 export const REVIEW_STATUSES = [
   { value: 'published', label: 'Paskelbtas' },
   { value: 'removed', label: 'Pašalintas' },
