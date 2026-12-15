@@ -1,0 +1,108 @@
+.reviews {
+  background: var(--sand);
+  padding: 8rem 0;
+}
+
+.header {
+  margin-bottom: 3.5rem;
+}
+.header h2 { margin-bottom: 0; }
+
+/* One column per Specialistas; a third and later wrap onto the next row. */
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 3.5rem 3rem;
+}
+
+.column {
+  display: flex;
+  flex-direction: column;
+}
+
+.columnHead {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-bottom: 1.25rem;
+  margin-bottom: 1.75rem;
+  border-bottom: 1px solid rgba(107, 94, 82, 0.18);
+}
+
+.avatar {
+  width: 68px;
+  height: 68px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: center top;
+  flex-shrink: 0;
+  border: 3px solid var(--cream);
+  box-shadow: 0 2px 10px rgba(44, 36, 32, 0.12);
+}
+
+.name {
+  margin: 0;
+}
+
+.meta {
+  font-size: 0.85rem;
+  color: var(--stone-muted);
+}
+.meta b {
+  color: var(--soil);
+  font-weight: 600;
+}
+
+.review {
+  margin: 0 0 1.75rem;
+  padding: 0.25rem 0 0.25rem 1.25rem;
+  border-left: 2px solid var(--terra);
+}
+
+.text {
+  margin: 0 0 0.5rem;
+  font-style: italic;
+  line-height: 1.75;
+  color: var(--stone);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.empty {
+  margin: 0 0 1.75rem;
+  padding: 1.5rem;
+  border: 1px dashed rgba(107, 94, 82, 0.35);
+  border-radius: 12px;
+  text-align: center;
+  color: var(--stone-muted);
+}
+
+.columnFoot {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+
+.allLink {
+  color: var(--terra);
+  font-weight: 500;
+}
+.allLink:hover { text-decoration: underline; }
+
+.disclosure {
+  margin: 3.5rem 0 0;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--stone-muted);
+}
+.disclosure a {
+  color: var(--terra);
+  text-decoration: underline;
+}
+
+@media (max-width: 800px) {
+  .reviews { padding: 5rem 0; }
+  .columns { grid-template-columns: 1fr; }
+}

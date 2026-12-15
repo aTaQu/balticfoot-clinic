@@ -47,9 +47,10 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/blog` | `src/app/(app)/blog/page.tsx` | Dynamic (fetches published posts) |
 | `/blog/[slug]` | `src/app/(app)/blog/[slug]/page.tsx` | Dynamic (`force-dynamic`), 404 on draft/missing |
 | `/privatumo-politika` | `src/app/(app)/privatumo-politika/page.tsx` | Dynamic (`force-dynamic`), Lithuanian GDPR policy |
-| `/sitemap.xml` | `src/app/sitemap.ts` | Auto-generated; active services + published posts |
+| `/sitemap.xml` | `src/app/sitemap.ts` | Auto-generated; active services + published posts (+ `/atsiliepimai` when `profile.reviews`) |
 | `/robots.txt` | `src/app/robots.ts` | Allow all, disallow `/admin` |
 | `/rezervacija` | `src/app/(app)/rezervacija/page.tsx` | Dynamic, reads `?service=` param |
+| `/atsiliepimai` | `src/app/(app)/atsiliepimai/page.tsx` (+ colocated `ReviewsDisclosure.tsx`, `page.module.css`) | Dynamic (`force-dynamic`); published reviews per active Specialistas, 10/page, `?<firstname>=N` paging per Specialistas, anchors `#kaip-tvarkome` + `#specialistas-<id>`; indexable, in sitemap + footer; 404 unless `profile.reviews` |
 | `/atsiliepimai/rasyti` | `src/app/(app)/atsiliepimai/rasyti/page.tsx` (+ colocated `ReviewForm.tsx`) | Dynamic; review form, `?specialistas=<practitioner id>` preselects; 404 unless `profile.reviews` |
 | `/atsiliepimai/atsaukti-sutikima` | `src/app/(app)/atsiliepimai/atsaukti-sutikima/page.tsx` (+ colocated `WithdrawConsent.tsx`) | Dynamic, `noindex`, `no-referrer`; Sutikimo atšaukimas page linked from the receipt email. Token is in the URL **fragment** (`#<token>`), read client-side; opening the page erases nothing — only the confirm button POSTs to `/api/reviews/withdraw`; 404 unless `profile.reviews` |
 | `/admin/[[...segments]]` | `src/app/(payload)/admin/[[...segments]]/page.tsx` | Payload admin UI |
@@ -110,10 +111,11 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 | `Services` | Service card grid | `services: Service[]`, `onServiceSelect?: fn` |
 | `About` | About section | `phone: string` |
 | `Contact` | Contact section | `phone`, `email`, `address`, `hoursDisplay` |
-| `Footer` | Site footer | `phone`, `email`, `address`, `workingHoursStart`, `workingHoursEnd`, `openDays: string[]` |
+| `Footer` | Site footer; "Atsiliepimai" nav link when `profile.reviews` (server-rendered only) | `phone`, `email`, `address`, `workingHoursStart`, `workingHoursEnd`, `openDays: string[]` |
 | `Trust` | Trust signals strip | none |
 | `Quote` | Pull-quote block | none |
 | `Gallery` | Photo gallery | none |
+| `ReviewsSection` | Homepage "Atsiliepimai" — one column per active Specialistas (3 newest + count, "Visi N →" when > 3, write button), one-line disclosure link; async Server Component, rendered only under `profile.reviews` | none |
 | `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day, phone CTA when none | `services`, `preselectedSlug?`, `phone` |
 | `BookingActions` | Payload admin `AfterFields` — confirm/reject/cancel buttons | rendered via `admin.components.edit.AfterFields` in `Bookings` collection |
 | `ReviewActions` | Payload admin — Pašalinti (required ground select + optional note; the *Autoriaus atšaukimas* ground erases at once, with a confirm and no note) / Grąžinti (only within 30 days) / on a `removed` review, "Ištrinti dabar (autoriaus atšaukimas)"; hidden for non-admins and on reviews about the user's own Specialistas | `ui` field `reviewActions` in `Reviews` collection |
@@ -240,6 +242,26 @@ generateWithdrawalToken(): { token, hash }   hashWithdrawalToken(token): string 
 withdrawalUrl(token): string  // `${SITE_URL}/atsiliepimai/atsaukti-sutikima#<token>`
 ```
 Honeypot → fake success (id null, nothing stored) → input rules → active Specialistas → one `published` per normalised email per Specialistas (409) → create `published` with `consentAt`/`consentVersion`/token hash → fire-and-forget `review-published` receipt (raw token in the link) to the reviewer + `new-review-alert` to `notificationEmails`.
+
+### `src/lib/reviewQueries.ts` (the only public read path for reviews)
+```ts
+getHomepageReviewGroups(payload): Promise<ReviewGroup[]>          // 3 newest + count per active Specialistas
+getReviewPageGroups(payload, pages?: Record<id, n> | (specialists) => Record<id, n>): Promise<ReviewPageGroup[]>  // 10/page, clamped
+// ReviewGroup = { specialist: { id, name, photo: { url, alt } | null }, count, reviews: { id, reviewerName ("Vardas P."), text, createdAt }[] }
+// ReviewPageGroup = ReviewGroup & { page, totalPages }
+HOMEPAGE_REVIEWS_PER_SPECIALIST = 3, REVIEWS_PER_PAGE = 10
+```
+`published` only, active Specialistai by `order`, newest first; fixed 3 queries (practitioners → id/practitioner/createdAt index → hydrate shown reviews).
+
+### `src/lib/reviewPaging.ts` (pure)
+```ts
+reviewPageParamKeys(specialists): Map<id, key>   // "veneta", "lina"; shared first name → "lina-4"
+readReviewPages(searchParams, keys): Record<id, page>
+reviewPageHref(current, keys, id, page): string  // "/atsiliepimai?veneta=2&lina=3#specialistas-1" — keeps the others' pages
+specialistAnchor(id), REVIEWS_PATH
+reviewsCountLabel(n)       // "1 atsiliepimas" / "2 atsiliepimai" / "10 atsiliepimų"
+firstNameAccusativeLT(name) // "Veneta Liaudanskienė" → "Venetą"
+```
 
 ### `src/lib/rateLimiter.ts`
 ```ts
