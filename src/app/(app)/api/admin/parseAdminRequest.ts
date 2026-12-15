@@ -5,7 +5,8 @@ import configPromise from '@payload-config'
 import type { Payload } from 'payload'
 
 export type ParsedAdminRequest =
-  | { payload: Payload; userId: number; bookingId: number }
+  /** `id` is the parsed `[id]` route param; `bookingId` is the same value, kept for the booking routes. */
+  | { payload: Payload; userId: number; id: number; bookingId: number }
   | { response: NextResponse }
 
 export async function parseAdminRequest(
@@ -26,5 +27,5 @@ export async function parseAdminRequest(
 
   const userId = typeof user.id === 'number' ? user.id : parseInt(String(user.id), 10)
 
-  return { payload, userId, bookingId }
+  return { payload, userId, id: bookingId, bookingId }
 }

@@ -16,7 +16,8 @@ import { REVIEW_REMOVAL_REASONS, REVIEW_STATUSES } from '../lib/reviewRules'
  *   checks. No public REST create, and no staff-written reviews.
  * - **update** — review content is immutable (#40: editing a signed review is
  *   manipulation). Status and the removal/restore fields change only through
- *   the moderation module (R4) and the purge (R6), both server-side.
+ *   the moderation module (`src/lib/reviewModeration.ts`, R4) and the purge
+ *   (R6), both server-side.
  * - **delete** — never (#40): removal leaves a tombstone, it does not delete.
  * - **read** — logged-in staff only: surname and email are private.
  *
@@ -36,6 +37,8 @@ export const Reviews: CollectionConfig = {
   },
   admin: {
     useAsTitle: 'firstName',
+    // Specialistas + Būsena are the moderation columns (R4 #49); both are
+    // filterable through the list view's native filter builder.
     defaultColumns: ['firstName', 'practitioner', 'status', 'createdAt'],
     listSearchableFields: ['firstName', 'surname', 'email'],
     description:
@@ -158,6 +161,18 @@ export const Reviews: CollectionConfig = {
       relationTo: 'users',
       label: 'Grąžino',
       access: locked,
+    },
+    {
+      // Pašalinti / Grąžinti (R4 #49) — calls /api/admin/reviews/[id]/{remove,restore}.
+      // A `ui` field: no column, no migration.
+      name: 'reviewActions',
+      type: 'ui',
+      label: 'Veiksmai',
+      admin: {
+        components: {
+          Field: '@/components/admin/ReviewActions#ReviewActionsAfterFields',
+        },
+      },
     },
   ],
 }
