@@ -114,6 +114,14 @@ export async function removeReview(
   if ('error' in loaded) return loaded
   const { review } = loaded
 
+  // R6 (#51): a purged or erased review is a tombstone whose removal ground,
+  // date and remover are the moderation evidence; no ground — not even author
+  // withdrawal — may overwrite them. Checked after self-exclusion (ground → who
+  // → state, as in R4), so a self-excluded admin learns nothing about its state.
+  if (review.text == null) {
+    return { error: 'Atsiliepimo turinys jau ištrintas — jo pašalinti ar ištrinti nebegalima.', status: 409 }
+  }
+
   // Autoriaus atšaukimas = a staff-handled consent withdrawal (an emailed
   // request): erase at once (→ `erased`), not a 30-day hide. Also valid on a
   // review that is already hidden (`removed`) — withdrawal overrides the hide.

@@ -3,7 +3,7 @@ import { getPayload, type Payload } from 'payload'
 import configPromise from '@payload-config'
 import { NextRequest } from 'next/server'
 import { purgeRemovedReviews } from './reviewPurge'
-import { restoreReview } from './reviewModeration'
+import { removeReview, restoreReview } from './reviewModeration'
 import { REVIEW_RESTORE_WINDOW_DAYS } from './reviewRules'
 import { GET as retentionCron } from '@/app/(app)/api/cron/retention/route'
 
@@ -200,6 +200,32 @@ describe('restoreReview after the purge', () => {
 
     expect('error' in result && result.status).toBe(409)
     expect((await getReview(id)).status).toBe('removed')
+  })
+})
+
+describe('removeReview after the purge', () => {
+  it('refuses author withdrawal on a purged tombstone and keeps its removal record', async () => {
+    const id = await createRemovedReview('withdraw-purged', REVIEW_RESTORE_WINDOW_DAYS + 1)
+    await purgeRemovedReviews(payload)
+    const before = await getReview(id)
+
+    const result = await removeReview(payload, id, adminId, 'author_withdrawal')
+
+    expect('error' in result && result.status).toBe(409)
+    const after = await getReview(id)
+    // The original ground, date and remover are the moderation evidence — never overwritten.
+    expect(after).toMatchObject({ status: 'removed', removalReason: 'spam', removedBy: adminId })
+    expect(after.removedAt).toBe(before.removedAt)
+  })
+
+  it('refuses a neutral ground on a purged tombstone too', async () => {
+    const id = await createRemovedReview('remove-purged', REVIEW_RESTORE_WINDOW_DAYS + 1)
+    await purgeRemovedReviews(payload)
+
+    const result = await removeReview(payload, id, adminId, 'fake')
+
+    expect('error' in result && result.status).toBe(409)
+    expect((await getReview(id)).removalReason).toBe('spam')
   })
 })
 
