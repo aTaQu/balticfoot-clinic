@@ -15,22 +15,18 @@ import { MigrateUpArgs, MigrateDownArgs, sql } from '@payloadcms/db-postgres'
 // — the columns exist on its DB but stay empty and unused (same shared-chain
 // pattern as the practitioner/client columns). No consent column is added:
 // appointment reminders are transactional and the locked spec gates SMS on
-// `profile.sms` + a patient phone only.
-//
-// Also relaxes `audit_log.user_id` to nullable: a patient-initiated cancel via
-// the link records an AuditLog row with no staff user. Existing rows all have a
-// user, so dropping NOT NULL keeps them valid (and Šiauliai never writes a null).
+// `profile.sms` + a patient phone only. No `audit_log` change: a patient link
+// cancel writes NO audit row (audit-log stays a staff-action log), so this
+// migration touches only the two nullable `bookings` columns.
 
 export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
   ALTER TABLE "bookings" ADD COLUMN "sms_action_token" varchar;
-  ALTER TABLE "bookings" ADD COLUMN "patient_confirmed_at" timestamp(3) with time zone;
-  ALTER TABLE "audit_log" ALTER COLUMN "user_id" DROP NOT NULL;`)
+  ALTER TABLE "bookings" ADD COLUMN "patient_confirmed_at" timestamp(3) with time zone;`)
 }
 
 export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`
-  ALTER TABLE "audit_log" ALTER COLUMN "user_id" SET NOT NULL;
   ALTER TABLE "bookings" DROP COLUMN IF EXISTS "patient_confirmed_at";
   ALTER TABLE "bookings" DROP COLUMN IF EXISTS "sms_action_token";`)
 }

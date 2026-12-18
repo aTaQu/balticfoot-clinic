@@ -15,9 +15,11 @@ import { sendEmail } from './notifications/email'
  * queries), so:
  *   - **cancel** (Atšaukti) → `confirmed` → `cancelled`, with an automatic
  *     reason, the patient cancellation email, and the owner alert (reusing the
- *     staff cancellation templates). It ALSO writes an AuditLog entry with
- *     `user: null` — a patient has no staff login, so `audit-log.user` was
- *     relaxed to nullable for exactly this case.
+ *     staff cancellation templates). It writes NO AuditLog entry — `audit-log`
+ *     stays a staff-action log (`audit-log.user` is required), consistent with
+ *     the reviews feature keeping AuditLog booking-only. A patient-initiated
+ *     cancel is recorded by the booking's status + cancellationReason +
+ *     updatedAt and the owner alert, which is how the owner finds out.
  *   - **confirm** (Patvirtinti) → the booking is already confirmed, so this is a
  *     patient ATTENDANCE acknowledgement: it stamps `patientConfirmedAt`
  *     (surfaced to staff, cuts no-show uncertainty) and changes no status.
@@ -38,7 +40,6 @@ export interface PatientReplyResult {
 export const PATIENT_CANCEL_REASON = 'Atšaukta paciento per nuorodą'
 
 const BOOKINGS = 'bookings' as const
-const AUDIT_LOG = 'audit-log' as const
 
 /**
  * What a tap should do to a booking in a given status. Pure, so the decision is
@@ -109,16 +110,10 @@ export async function applyPatientReply(
     data: { status: 'cancelled', cancellationReason: reason },
   })
 
-  // Audit the patient-initiated cancellation with no staff user (audit-log.user
-  // is nullable for this case). Unlike the staff path this is the one audited
-  // action without a user; the booking's status + reason + updatedAt corroborate.
-  await payload.create({
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    collection: AUDIT_LOG as any,
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    data: { user: null, action: 'cancelled', booking: bookingId, note: reason } as any,
-  })
-
+  // No AuditLog row: `audit-log` stays a staff-action log (its `user` is
+  // required). The owner learns of a patient-initiated cancel through the
+  // owner alert below + the booking's status/reason/updatedAt.
+  //
   // Fire-and-forget notifications: patient cancellation notice + owner alert,
   // mirroring the staff cancelBooking path (reusing the same templates).
   try {

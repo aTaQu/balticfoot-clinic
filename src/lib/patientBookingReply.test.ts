@@ -85,7 +85,7 @@ const baseBooking = (): FakeBooking => ({
 afterEach(() => vi.restoreAllMocks())
 
 describe('applyPatientReply', () => {
-  it('cancel on a confirmed booking → cancelled + reason + audit(user:null) + patient & owner emails', async () => {
+  it('cancel on a confirmed booking → cancelled + reason + NO audit row + patient & owner emails', async () => {
     const booking = baseBooking()
     const payload = fakePayload(booking)
     const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
@@ -98,15 +98,9 @@ describe('applyPatientReply', () => {
       status: 'cancelled',
       cancellationReason: PATIENT_CANCEL_REASON,
     })
-    // AuditLog row written with no staff user.
-    expect(payload.created).toHaveLength(1)
-    expect(payload.created[0].collection).toBe('audit-log')
-    expect(payload.created[0].data).toMatchObject({
-      user: null,
-      action: 'cancelled',
-      booking: 1,
-      note: PATIENT_CANCEL_REASON,
-    })
+    // No AuditLog row — audit-log stays a staff-action log (booking-only).
+    expect(payload.created).toHaveLength(0)
+    // The owner is notified of the patient-initiated cancel via the alert email.
     expect(spy).toHaveBeenCalledWith('booking-cancelled', 'jonas@example.com', expect.any(Object))
     expect(spy).toHaveBeenCalledWith('booking-cancelled-alert', 'owner@clinic.lt', expect.any(Object))
   })

@@ -319,7 +319,7 @@ export interface AvailabilityWindow {
  */
 export interface AuditLog {
   id: number;
-  user?: (number | null) | User;
+  user: number | User;
   action: 'confirmed' | 'rejected' | 'cancelled' | 'rescheduled' | 'slot_blocked' | 'slot_unblocked';
   booking?: (number | null) | Booking;
   note?: string | null;

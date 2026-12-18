@@ -20,11 +20,12 @@ export const AuditLog: CollectionConfig = {
       name: 'user',
       type: 'relationship',
       relationTo: 'users',
-      // Nullable: staff actions always set it, but a patient-initiated cancel via
-      // the reminder-SMS link (map #14 / SMS phase) has no staff login and records
-      // `user: null`. Existing/Šiauliai rows always have a user, so relaxing the
-      // constraint keeps them valid (#15 invariant holds).
-      required: false,
+      // Required: audit-log is a staff-action log. A patient-initiated cancel via
+      // the reminder-SMS link (map #14 / SMS phase) writes NO audit row at all, so
+      // there is no user-less row to accommodate — the owner is informed via the
+      // booking-cancelled-alert email instead. Keeps AuditLog booking-only,
+      // consistent with the reviews feature, and leaves Šiauliai untouched.
+      required: true,
       label: 'Vartotojas',
     },
     {
