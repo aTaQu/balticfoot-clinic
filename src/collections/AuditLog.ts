@@ -20,6 +20,11 @@ export const AuditLog: CollectionConfig = {
       name: 'user',
       type: 'relationship',
       relationTo: 'users',
+      // Required: audit-log is a staff-action log. A patient-initiated cancel via
+      // the reminder-SMS link (map #14 / SMS phase) writes NO audit row at all, so
+      // there is no user-less row to accommodate — the owner is informed via the
+      // booking-cancelled-alert email instead. Keeps AuditLog booking-only,
+      // consistent with the reviews feature, and leaves Šiauliai untouched.
       required: true,
       label: 'Vartotojas',
     },
