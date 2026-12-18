@@ -5,7 +5,7 @@ import { sendReminders, selectReminderChannel } from './reminders'
 import * as emailMod from './notifications/email'
 import { profiles } from './profile'
 
-// The Messente send module is dynamically imported inside sendReminders ONLY on
+// The SMS send module is dynamically imported inside sendReminders ONLY on
 // the SMS branch (profile.sms true). Mock it so we can assert it is NEVER reached
 // on the Šiauliai (email) path — the dead-code-path guarantee.
 vi.mock('./notifications/sms', () => ({ sendSms: vi.fn() }))

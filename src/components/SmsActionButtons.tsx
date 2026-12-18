@@ -6,8 +6,8 @@ type Phase = 'idle' | 'sending' | 'done' | 'error'
 
 /**
  * Patvirtinti / Atšaukti buttons for the tokenised confirm/cancel page (SMS
- * phase, Vilnius). POSTs the token + action to /api/sms/action, which runs the
- * same `applyPatientReply` as the TAIP/NE SMS reply.
+ * phase, Vilnius). POSTs the token + action to /api/sms/action, which runs
+ * `applyPatientReply` (Option A — the link is the only affordance).
  */
 export function SmsActionButtons({
   token,

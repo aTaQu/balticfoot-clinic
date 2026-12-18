@@ -27,7 +27,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 
 - **Collection slug type casts** — Payload's generated `CollectionSlug` type may not include new collections until `generate:types` runs. Use typed constants: `const BOOKINGS = 'bookings' as const` then `collection: BOOKINGS as any`.
 - **Payload relationship depth** — `payload.find()` defaults to `depth: 2`, returning full nested objects. Use `depth: 0` when you only need IDs (e.g. asserting `log.user === userId` in tests).
-- **Notification env is read lazily** — `notifications/email.ts` reads `BREVO_API_KEY`, and `notifications/sms.ts` reads `MESSENTE_*`, inside the send function (not at module load), so importing them needs no env. Tests mock `sendEmail`/`sendSms` rather than hitting a provider. (Email migrated from Resend to Brevo; the old `RESEND_API_KEY`-at-import gotcha no longer applies.)
+- **Notification env is read lazily** — `notifications/email.ts` and `notifications/sms.ts` both read `BREVO_API_KEY` (one Brevo account for email + SMS) inside the send function (not at module load), so importing them needs no env. Tests mock `sendEmail`/`sendSms` rather than hitting a provider. (Email migrated from Resend to Brevo; the old `RESEND_API_KEY`-at-import gotcha no longer applies.)
 - **`slotIntervalMinutes` is a string** — stored as `'30'`/`'60'` select in Postgres. Always `parseInt()` before arithmetic.
 - **`endTime` on Bookings** — computed server-side via `beforeChange` hook, typed `string | null`. Null-guard with `flatMap` or `??` before use.
 - **Admin UI styling** — Payload admin doesn't reliably pick up Tailwind classes. Use inline `style={{ }}` with `var(--theme-*)` CSS variables (see `BookingActions.tsx`).
@@ -61,7 +61,6 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/api/contact` | `src/app/(app)/api/contact/route.ts` | POST only, no auth, no DB writes |
 | `/api/cron/reminders` | `src/app/(app)/api/cron/reminders/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, returns `{ sent, failed }` |
 | `/api/cron/retention` | `src/app/(app)/api/cron/retention/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, deletes bookings older than 730 days, returns `{ deleted }` |
-| `/api/sms/inbound` | `src/app/(app)/api/sms/inbound/route.ts` | POST, Messente inbound (MO) webhook; verifies `X-Messente-Signature` HMAC; parses TAIP/NE. Vilnius-only (404 when `profile.sms` false) |
 | `/api/sms/action` | `src/app/(app)/api/sms/action/route.ts` | POST `{ token, action }`, link-page confirm/cancel. Vilnius-only (404 when `profile.sms` false) |
 | `/v/[token]` | `src/app/(app)/v/[token]/page.tsx` | Dynamic, tokenised patient confirm/cancel page (Patvirtinti/Atšaukti). Vilnius-only (404) |
 | `/api/[...slug]` | `src/app/(payload)/api/[...slug]/route.ts` | Payload REST + GraphQL |
@@ -203,7 +202,7 @@ sendReminders(payload, tomorrow?: string, profile?): Promise<RemindersResult>
 selectReminderChannel(profile, { patientPhone }): 'sms' | 'email'   // pure
 // getTomorrowVilnius / getTodayVilnius now live in src/lib/time.ts (re-exported here)
 ```
-Queries confirmed bookings for `tomorrow` with `reminderSent=false`. **Ladder (#21): SMS → email → nothing.** `selectReminderChannel` picks SMS when `profile.sms` AND the booking has a phone (Vilnius), else email — so Šiauliai (`sms:false`) always takes the unchanged email branch. The SMS branch stores an `smsActionToken`, builds the confirm/cancel link, and **dynamically imports** `./notifications/sms` so Šiauliai never loads the Messente module (dead code-path). Sets `reminderSent=true` on success. `tomorrow`/`profile` are test seams.
+Queries confirmed bookings for `tomorrow` with `reminderSent=false`. **Ladder (#21): SMS → email → nothing.** `selectReminderChannel` picks SMS when `profile.sms` AND the booking has a phone (Vilnius), else email — so Šiauliai (`sms:false`) always takes the unchanged email branch. The SMS branch stores an `smsActionToken`, builds the confirm/cancel link, and **dynamically imports** `./notifications/sms` so Šiauliai never loads the SMS module (dead code-path). Sets `reminderSent=true` on success. `tomorrow`/`profile` are test seams.
 
 ### `src/lib/bookingActions.ts`
 ```ts
@@ -247,10 +246,10 @@ Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in re
 | `styles.ts` | Shared inline style tokens for all email templates |
 | `templates/` | 7 React Email components (received, confirmed, rejected, reminder, new-booking alert, cancelled alert, contact enquiry alert) |
 | `smoke-test.ts` | Run with `npx tsx src/lib/notifications/smoke-test.ts` — no API keys needed |
-| `sms.ts` | `sendSms(to, text)` — Messente omnimessage via raw `fetch` (Basic auth, numeric sender), swallow+log, never throws. Vilnius-only; dynamically imported from `sendReminders` so Šiauliai never loads it |
-| `sms-templates.ts` | `buildReminderSms(...)` — pure LT SMS body (brand + date/time + TAIP/NE + link) |
+| `sms.ts` | `sendSms(to, text)` — Brevo transactional SMS via raw `fetch` (`api-key` header, `BREVO_SMS_SENDER`), swallow+log, never throws. Vilnius-only; dynamically imported from `sendReminders` so Šiauliai never loads it |
+| `sms-templates.ts` | `buildReminderSms(...)` — pure LT SMS body (brand + date/time + confirm/cancel link) |
 
-**Related SMS libs (outside `notifications/`):** `src/lib/messente.ts` — `verifyMessenteSignature(rawBody, header, secret)` (HMAC-SHA256 hex of the raw body, inbound shared secret) + the inbound payload type. `src/lib/patientBookingReply.ts` — `parseReply` (strict taip/ne), `resolvePatientReplyEffect`, `generateActionToken`, `applyPatientReply` (shared by the webhook + link), `findBookingByToken`, `findBookingByInboundSender`.
+**Related SMS lib (outside `notifications/`):** `src/lib/patientBookingReply.ts` — `resolvePatientReplyEffect`, `generateActionToken`, `applyPatientReply` (link-only: token lookup → confirm/cancel; a cancel writes a `user: null` AuditLog row), `findBookingByToken`. Option A is link-only, so there is no SMS-reply parser or inbound webhook.
 
 ---
 

@@ -12,9 +12,9 @@ export const dynamic = 'force-dynamic'
 
 /**
  * Confirm/cancel link action — the Patvirtinti / Atšaukti buttons on the
- * tokenised page POST here. Same effect as the TAIP/NE SMS reply (shared
- * `applyPatientReply`). Vilnius-only (404 on Šiauliai). The unguessable token
- * authorises the action in place of a login.
+ * tokenised page POST here (Option A — the link is the only affordance).
+ * Vilnius-only (404 on Šiauliai). The unguessable token authorises the action in
+ * place of a login.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const profile = resolveProfile()
@@ -45,7 +45,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     payload,
     booking.id as number,
     action as PatientReplyAction,
-    'link',
   )
   return NextResponse.json({ outcome: result.outcome, status: result.status })
 }

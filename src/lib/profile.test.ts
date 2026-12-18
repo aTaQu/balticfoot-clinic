@@ -52,7 +52,7 @@ describe('resolveProfile', () => {
       scheduleMode: 'grafikas',
       multiPractitioner: true,
       clients: true,
-      // Flipped on once the SMS phase landed (Messente). Šiauliai stays false.
+      // Flipped on once the SMS phase landed (Brevo SMS). Šiauliai stays false.
       sms: true,
     })
     expect(typeof profiles.vilnius.seed).toBe('function')

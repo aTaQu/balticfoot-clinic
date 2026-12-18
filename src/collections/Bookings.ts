@@ -233,8 +233,8 @@ export const Bookings: CollectionConfig = {
     // stay NULL on every Šiauliai row.
     //  - `smsActionToken`: unguessable token behind the reminder SMS's
     //    confirm/cancel link. Written by `sendReminders` when the SMS goes out.
-    //  - `patientConfirmedAt`: stamped when the patient replies TAIP (or taps
-    //    Patvirtinti) — an attendance acknowledgement on an already-confirmed
+    //  - `patientConfirmedAt`: stamped when the patient taps Patvirtinti on the
+    //    link page — an attendance acknowledgement on an already-confirmed
     //    booking; no status change.
     ...(profile.sms
       ? [

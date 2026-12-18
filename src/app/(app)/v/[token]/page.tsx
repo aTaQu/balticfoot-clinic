@@ -10,8 +10,8 @@ export const dynamic = 'force-dynamic'
 
 /**
  * Tokenised patient confirm/cancel page (SMS phase, Vilnius). Reached from the
- * link in the reminder SMS. Shows the visit and offers Patvirtinti / Atšaukti,
- * which run the same action as a TAIP/NE reply. Vilnius-only — 404 on Šiauliai.
+ * link in the reminder SMS. Shows the visit and offers Patvirtinti / Atšaukti
+ * (Option A — the link is the only affordance). Vilnius-only — 404 on Šiauliai.
  */
 export default async function SmsActionPage({
   params,

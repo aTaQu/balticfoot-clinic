@@ -94,14 +94,12 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     scheduleMode: 'grafikas',
     multiPractitioner: true,
     clients: true,
-    // SMS phase (map #14) is built: Messente send + reminder ladder + inbound
-    // TAIP/NE webhook + tokenised confirm/cancel link. Enabled for Vilnius.
-    // Šiauliai stays `sms:false` permanently and never enters the SMS branch.
-    // Runtime note: the SMS only actually sends once the Messente account, LT
-    // inbound number and MESSENTE_* env (username/password/sender/inbound-secret)
-    // are provisioned on the Vilnius Railway service — until then sends log and
-    // no-op (sendSms never throws), and the inbound webhook rejects unsigned
-    // calls.
+    // SMS phase (map #14, Option A) is built: Brevo transactional SMS + reminder
+    // ladder + tokenised confirm/cancel link (no SMS-reply path). Enabled for
+    // Vilnius. Šiauliai stays `sms:false` permanently and never enters the SMS
+    // branch. Runtime note: the SMS only actually sends once `BREVO_API_KEY` (and
+    // an LT-permitted `BREVO_SMS_SENDER`) are set on the Vilnius Railway service —
+    // until then sends log and no-op (sendSms never throws).
     sms: true,
     seed: vilniusSeed,
     site: {

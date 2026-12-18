@@ -315,7 +315,7 @@ export interface AvailabilityWindow {
  */
 export interface AuditLog {
   id: number;
-  user: number | User;
+  user?: (number | null) | User;
   action: 'confirmed' | 'rejected' | 'cancelled' | 'rescheduled' | 'slot_blocked' | 'slot_unblocked';
   booking?: (number | null) | Booking;
   note?: string | null;

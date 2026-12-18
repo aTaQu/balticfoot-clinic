@@ -20,7 +20,11 @@ export const AuditLog: CollectionConfig = {
       name: 'user',
       type: 'relationship',
       relationTo: 'users',
-      required: true,
+      // Nullable: staff actions always set it, but a patient-initiated cancel via
+      // the reminder-SMS link (map #14 / SMS phase) has no staff login and records
+      // `user: null`. Existing/Šiauliai rows always have a user, so relaxing the
+      // constraint keeps them valid (#15 invariant holds).
+      required: false,
       label: 'Vartotojas',
     },
     {

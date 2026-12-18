@@ -77,9 +77,9 @@ export async function sendReminders(
     try {
       if (channel === 'sms') {
         // Ensure the booking has a confirm/cancel link token, then send via
-        // Messente. The provider module is imported dynamically ONLY here, so
+        // Brevo SMS. The provider module is imported dynamically ONLY here, so
         // when `profile.sms` is false it is never loaded — Šiauliai carries no
-        // Messente dependency (dead code-path).
+        // SMS dependency (dead code-path).
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         let token = (booking as any).smsActionToken as string | null | undefined
         if (!token) {
