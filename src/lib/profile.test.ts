@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { resolveProfile, profiles } from './profile'
+import { resolveProfile, profiles, registersPractitioners } from './profile'
 
 // Pure unit test — no DB, no Payload boot. resolveProfile is env in → profile out.
 
@@ -31,13 +31,14 @@ describe('resolveProfile', () => {
     )
   })
 
-  it('siauliai carries the live clinic flag set (windows, single-practitioner, no clients/sms)', () => {
+  it('siauliai carries the live clinic flag set (windows, single-practitioner, no clients/sms, reviews on)', () => {
     expect(profiles.siauliai).toMatchObject({
       key: 'siauliai',
       scheduleMode: 'windows',
       multiPractitioner: false,
       clients: false,
       sms: false,
+      reviews: true,
     })
     expect(typeof profiles.siauliai.seed).toBe('function')
     // Today's live Šiauliai canonical domain — NOT the "balticfoot.lt" brand
@@ -46,7 +47,7 @@ describe('resolveProfile', () => {
     expect(profiles.siauliai.site.siteUrl).toBe('https://www.podologija-siauliai.lt')
   })
 
-  it('vilnius carries the second-clinic flag set (grafikas, team, clients, sms)', () => {
+  it('vilnius carries the second-clinic flag set (grafikas, team, clients, sms; reviews off)', () => {
     expect(profiles.vilnius).toMatchObject({
       key: 'vilnius',
       scheduleMode: 'grafikas',
@@ -54,9 +55,35 @@ describe('resolveProfile', () => {
       clients: true,
       // Flipped on once the SMS phase landed (Brevo SMS). Šiauliai stays false.
       sms: true,
+      // Reviews stay off until the clinic switches them on (a flag flip).
+      reviews: false,
     })
     expect(typeof profiles.vilnius.seed).toBe('function')
     expect(profiles.vilnius.site.siteUrl).toBe('https://www.podologija-vilnius.lt')
+  })
+
+  // Reviews (map #37 / #39): a review points at a `practitioners` record, so the
+  // collection is registered whenever reviews are on — not only when bookings
+  // are per-practitioner.
+  describe('registersPractitioners (multiPractitioner || reviews)', () => {
+    const base = profiles.siauliai
+
+    it('siauliai registers practitioners (reviews on, multiPractitioner off)', () => {
+      expect(registersPractitioners(profiles.siauliai)).toBe(true)
+    })
+
+    it('vilnius registers practitioners (multiPractitioner on, reviews off)', () => {
+      expect(registersPractitioners(profiles.vilnius)).toBe(true)
+    })
+
+    it('neither flag → not registered', () => {
+      expect(registersPractitioners({ ...base, multiPractitioner: false, reviews: false })).toBe(false)
+    })
+
+    it('either flag alone → registered', () => {
+      expect(registersPractitioners({ ...base, multiPractitioner: true, reviews: false })).toBe(true)
+      expect(registersPractitioners({ ...base, multiPractitioner: false, reviews: true })).toBe(true)
+    })
   })
 
   it('the two profiles use distinct seed functions', () => {

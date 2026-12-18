@@ -11,6 +11,33 @@ export function formatDateLT(isoDate: string): string {
   return `${y} m. ${month} ${d} d.`
 }
 
+const MONTHS_NOM = [
+  'sausis', 'vasaris', 'kovas', 'balandis', 'gegužė', 'birželis',
+  'liepa', 'rugpjūtis', 'rugsėjis', 'spalis', 'lapkritis', 'gruodis',
+]
+
+const VILNIUS_YEAR_MONTH = new Intl.DateTimeFormat('en-CA', {
+  timeZone: 'Europe/Vilnius',
+  year: 'numeric',
+  month: '2-digit',
+})
+
+// Month + year, nominative month: "2026 m. gruodis" (public review dates, #42).
+// A plain "YYYY-MM-DD" is taken as-is; a timestamp (Payload `createdAt`) or Date
+// is read in Europe/Vilnius, the clinic's time zone.
+export function formatMonthYearLT(input: string | Date): string {
+  let year: number
+  let month: number
+  if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(input)) {
+    ;[year, month] = input.split('-').map(Number)
+  } else {
+    const parts = VILNIUS_YEAR_MONTH.formatToParts(new Date(input))
+    year = Number(parts.find((p) => p.type === 'year')?.value)
+    month = Number(parts.find((p) => p.type === 'month')?.value)
+  }
+  return `${year} m. ${MONTHS_NOM[month - 1]}`
+}
+
 export function formatDuration(minutes: number): string {
   if (minutes < 60) return `${minutes} min.`
   const h = minutes / 60

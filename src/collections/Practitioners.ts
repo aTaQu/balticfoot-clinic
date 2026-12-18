@@ -1,19 +1,35 @@
-import type { CollectionConfig } from 'payload'
+import { APIError, type CollectionConfig } from 'payload'
+import { resolveProfile } from '../lib/profile'
+
+/** Shown when deleting a Specialistas who has reviews (#39): deactivate instead. */
+export const PRACTITIONER_HAS_REVIEWS_MESSAGE =
+  'Šis specialistas turi atsiliepimų, todėl jo ištrinti negalima — pažymėkite jį neaktyviu ' +
+  '(nuimkite varnelę „Aktyvus“). Atsiliepimai liks išsaugoti, bet nebus rodomi.'
 
 /**
- * Practitioners — the podologist as ONE record that is both the public
- * "Mūsų komanda" card and the bookable person (map #14 / ticket #17).
+ * Practitioners (Specialistai) — the podologist as ONE record that is both the
+ * public card and the bookable person (map #14 / ticket #17), and, since reviews
+ * (map #37 / #39), the person an Atsiliepimas is about.
  *
- * Registered ONLY when `profile.multiPractitioner` (Vilnius) — see
- * `payload.config.ts`. Under `siauliai` this collection is unregistered, the
- * hardcoded `About.tsx` team section renders instead, and nothing here is
- * surfaced. The Šiauliai invariant therefore holds by construction.
+ * Registered when `multiPractitioner || reviews` — see `registersPractitioners`
+ * in `src/lib/profile.ts` and `payload.config.ts`:
+ * - Vilnius (`multiPractitioner`): bookable people + team cards.
+ * - Šiauliai (`reviews` only): review targets ONLY. Veneta and Lina are seeded
+ *   (`seeds/siauliai.ts`); the hardcoded `About.tsx` team section still renders
+ *   the homepage "Mūsų komanda", and bookings never reference a practitioner
+ *   (`bookings.practitioner` stays `multiPractitioner`-only).
  *
  * Services are OPT-OUT: a practitioner offers every active service minus the
  * ones in `excludedServices` (empty = all). The offering rule lives in the pure
  * `src/lib/practitioners.ts` helper; this collection only stores the exclusion
- * list.
+ * list. It is booking-only, so it is hidden in the admin unless
+ * `multiPractitioner` — but kept in the config on every clinic so the Payload
+ * schema matches the shared migration chain (its `practitioners_rels` table).
  */
+
+// Per-clinic profile, resolved once at module load (same pattern as Bookings).
+const profile = resolveProfile()
+
 export const Practitioners: CollectionConfig = {
   slug: 'practitioners',
   labels: {
@@ -23,6 +39,25 @@ export const Practitioners: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'title', 'order', 'active'],
+  },
+  hooks: {
+    beforeDelete: [
+      // A review's `practitioner` is required, while Payload's relationship FK
+      // is ON DELETE SET NULL — deleting a reviewed Specialistas would fail as a
+      // raw constraint error (or orphan her reviews). Block it with a clear
+      // message instead (#39). Counts reviews in ANY status: removed/erased
+      // tombstones are evidence and must keep their Specialistas.
+      async ({ req, id }) => {
+        if (!profile.reviews) return
+        const { totalDocs } = await req.payload.count({
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          collection: 'reviews' as any,
+          where: { practitioner: { equals: id } },
+          req,
+        })
+        if (totalDocs > 0) throw new APIError(PRACTITIONER_HAS_REVIEWS_MESSAGE, 400, undefined, true)
+      },
+    ],
   },
   fields: [
     {
@@ -81,7 +116,9 @@ export const Practitioners: CollectionConfig = {
       defaultValue: true,
       label: 'Aktyvus',
       admin: {
-        description: 'Rodomas svetainėje ir siūlomas rezervuojant.',
+        // Profile-neutral: on Šiauliai a Specialistas is not bookable online.
+        description:
+          'Rodomas svetainėje. Neaktyvus specialistas paslepiamas, bet jo duomenys išsaugomi.',
       },
     },
     {
@@ -91,6 +128,8 @@ export const Practitioners: CollectionConfig = {
       hasMany: true,
       label: 'Neteikiamos paslaugos',
       admin: {
+        // Booking-only (which services this person can be booked for).
+        hidden: !profile.multiPractitioner,
         description:
           'Paslaugos, kurių šis specialistas NETEIKIA. Tuščias sąrašas — ' +
           'teikia visas aktyvias paslaugas (nauja paslauga siūloma automatiškai, ' +

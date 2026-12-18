@@ -12,7 +12,7 @@ import Quote from '@/components/Quote'
 import About from '@/components/About'
 import PractitionersTeam from '@/components/PractitionersTeam'
 import Gallery from '@/components/Gallery'
-import Testimonials from '@/components/Testimonials'
+import ReviewsSection from '@/components/ReviewsSection'
 import Contact from '@/components/Contact'
 import BookingWizard from '@/components/BookingWizard/BookingWizard'
 import Footer from '@/components/Footer'
@@ -104,7 +104,9 @@ export default async function Home() {
         ) : (
           <About phone={settings.phone} />
         )}
-        <Testimonials />
+        {/* Per-specialist reviews (spec #43, R3 #48) in the slot the placeholder
+            Testimonials left (R0, #44). No section at all with `reviews` off. */}
+        {profile.reviews ? <ReviewsSection /> : null}
         <Gallery />
         <Quote />
         <BookingWizard services={bookableServices} phone={settings.phone} />

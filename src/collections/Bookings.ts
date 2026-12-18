@@ -42,8 +42,10 @@ export const Bookings: CollectionConfig = {
           {
             name: 'practitioner',
             type: 'relationship' as const,
-            // 'practitioners' is a Vilnius-only collection; the generated
-            // CollectionSlug type (built under siauliai) omits it.
+            // 'practitioners' is also registered on Šiauliai (as review
+            // targets, `reviews` flag), but this booking link stays
+            // multiPractitioner-only. The generated CollectionSlug type omits
+            // the slug until types are regenerated.
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             relationTo: 'practitioners' as any,
             label: 'Specialistas',

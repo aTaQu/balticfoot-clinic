@@ -7,6 +7,8 @@ export type EmailTemplate =
   | 'new-booking-alert'
   | 'booking-cancelled-alert'
   | 'contact-enquiry-alert'
+  | 'new-review-alert'
+  | 'review-published'
 
 export interface BookingEmailData {
   patientName: string
@@ -49,6 +51,27 @@ export interface ContactEnquiryAlertEmailData {
   message: string
 }
 
+export interface NewReviewAlertEmailData {
+  practitionerName: string
+  /** Public form "Vardas P." — the alert carries no surname or email. */
+  reviewerName: string
+  text: string
+  /** Direct link to the review in the admin. */
+  adminUrl: string
+}
+
+export interface ReviewPublishedEmailData {
+  /** Greeting only — the receipt carries no surname. */
+  reviewerFirstName: string
+  practitionerName: string
+  /** The review as published, so the reviewer has a record of it. */
+  text: string
+  /** Single-use Sutikimo atšaukimas link; the raw token sits in the URL fragment. */
+  withdrawalUrl: string
+  /** Public clinic contact — the fallback if the link is lost or no longer works. */
+  clinicEmail: string
+}
+
 export type EmailData =
   | BookingEmailData
   | BookingRejectedEmailData
@@ -56,3 +79,5 @@ export type EmailData =
   | NewBookingAlertEmailData
   | BookingCancelledAlertEmailData
   | ContactEnquiryAlertEmailData
+  | NewReviewAlertEmailData
+  | ReviewPublishedEmailData

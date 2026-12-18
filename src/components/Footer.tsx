@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { resolveProfile } from '@/lib/profile'
 import styles from './Footer.module.css';
 
 const DAY_SHORT_LT: Record<string, string> = {
@@ -75,6 +76,9 @@ export default function Footer({ phone, email, address, workingHoursStart, worki
               <li><Link href="/#kontaktai">Susisiekite</Link></li>
               <li><Link href="/rezervacija/">Registracija</Link></li>
               <li><Link href="/blog/">Blogas</Link></li>
+              {resolveProfile().reviews ? (
+                <li><Link href="/atsiliepimai">Atsiliepimai</Link></li>
+              ) : null}
             </ul>
           </div>
 

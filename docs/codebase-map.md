@@ -47,20 +47,27 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/blog` | `src/app/(app)/blog/page.tsx` | Dynamic (fetches published posts) |
 | `/blog/[slug]` | `src/app/(app)/blog/[slug]/page.tsx` | Dynamic (`force-dynamic`), 404 on draft/missing |
 | `/privatumo-politika` | `src/app/(app)/privatumo-politika/page.tsx` | Dynamic (`force-dynamic`), Lithuanian GDPR policy |
-| `/sitemap.xml` | `src/app/sitemap.ts` | Auto-generated; active services + published posts |
+| `/sitemap.xml` | `src/app/sitemap.ts` | Auto-generated; active services + published posts (+ `/atsiliepimai` when `profile.reviews`) |
 | `/robots.txt` | `src/app/robots.ts` | Allow all, disallow `/admin` |
 | `/rezervacija` | `src/app/(app)/rezervacija/page.tsx` | Dynamic, reads `?service=` param |
+| `/atsiliepimai` | `src/app/(app)/atsiliepimai/page.tsx` (+ colocated `ReviewsDisclosure.tsx`, `page.module.css`) | Dynamic (`force-dynamic`); published reviews per active Specialistas, 10/page, `?<firstname>=N` paging per Specialistas, anchors `#kaip-tvarkome` + `#specialistas-<id>`; indexable, in sitemap + footer; 404 unless `profile.reviews` |
+| `/atsiliepimai/rasyti` | `src/app/(app)/atsiliepimai/rasyti/page.tsx` (+ colocated `ReviewForm.tsx`) | Dynamic; review form, `?specialistas=<practitioner id>` preselects; 404 unless `profile.reviews` |
+| `/atsiliepimai/atsaukti-sutikima` | `src/app/(app)/atsiliepimai/atsaukti-sutikima/page.tsx` (+ colocated `WithdrawConsent.tsx`) | Dynamic, `noindex`, `no-referrer`; Sutikimo atšaukimas page linked from the receipt email. Token is in the URL **fragment** (`#<token>`), read client-side; opening the page erases nothing — only the confirm button POSTs to `/api/reviews/withdraw`; 404 unless `profile.reviews` |
 | `/admin/[[...segments]]` | `src/app/(payload)/admin/[[...segments]]/page.tsx` | Payload admin UI |
 | `/api/availability` | `src/app/(app)/api/availability/route.ts` | `force-dynamic`, GET only |
 | `/api/availability/dates` | `src/app/(app)/api/availability/dates/route.ts` | `force-dynamic`, GET only, `?service=&from=&days=` → dates with a free slot |
 | `/api/bookings` | `src/app/(app)/api/bookings/route.ts` | `force-dynamic`, POST only |
+| `/api/reviews` | `src/app/(app)/api/reviews/route.ts` | `force-dynamic`, POST only; per-IP rate limit (3/h) → `submitReview`; `201 {ok:true}` (also for a honeypot drop), `429` when limited |
+| `/api/reviews/withdraw` | `src/app/(app)/api/reviews/withdraw/route.ts` | `force-dynamic`, **POST only** (no GET, so a link preview can't erase) `{ token }` → `withdrawConsent`; `200 {ok:true}`, or the same neutral `404` for unknown/used/missing/malformed token |
 | `/api/admin/bookings/[id]/confirm` | `src/app/(app)/api/admin/bookings/[id]/confirm/route.ts` | POST, requires Payload session |
 | `/api/admin/bookings/[id]/reject` | `src/app/(app)/api/admin/bookings/[id]/reject/route.ts` | POST, requires Payload session |
 | `/api/admin/bookings/[id]/cancel` | `src/app/(app)/api/admin/bookings/[id]/cancel/route.ts` | POST, requires Payload session |
+| `/api/admin/reviews/[id]/remove` | `src/app/(app)/api/admin/reviews/[id]/remove/route.ts` | POST `{ reason, note? }`, requires Payload session → `removeReview` (`author_withdrawal` erases) |
+| `/api/admin/reviews/[id]/restore` | `src/app/(app)/api/admin/reviews/[id]/restore/route.ts` | POST, requires Payload session → `restoreReview` |
 | `/api/admin/schedule` | `src/app/(app)/api/admin/schedule/route.ts` | GET, requires Payload session, `?from=YYYY-MM-DD&days=1-14` |
 | `/api/contact` | `src/app/(app)/api/contact/route.ts` | POST only, no auth, no DB writes |
 | `/api/cron/reminders` | `src/app/(app)/api/cron/reminders/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, returns `{ sent, failed }` |
-| `/api/cron/retention` | `src/app/(app)/api/cron/retention/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, deletes bookings older than 730 days, returns `{ deleted }` |
+| `/api/cron/retention` | `src/app/(app)/api/cron/retention/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, deletes bookings older than 730 days, then (where `profile.reviews`) purges `removed` reviews past the 30-day restore window via `purgeRemovedReviews`; returns `{ deleted, purged }` |
 | `/api/sms/action` | `src/app/(app)/api/sms/action/route.ts` | POST `{ token, action }`, link-page confirm/cancel. Vilnius-only (404 when `profile.sms` false) |
 | `/v/[token]` | `src/app/(app)/v/[token]/page.tsx` | Dynamic, tokenised patient confirm/cancel page (Patvirtinti/Atšaukti). Vilnius-only (404) |
 | `/api/[...slug]` | `src/app/(payload)/api/[...slug]/route.ts` | Payload REST + GraphQL |
@@ -82,6 +89,8 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `availability-windows` | `src/collections/AvailabilityWindows.ts` | `date`, `startTime`, `endTime`, `note`, `createdBy` (rel → users) — open windows (**Darbo laikai**); default-closed availability model |
 | `audit-log` | `src/collections/AuditLog.ts` | `user` (rel), `action` (confirmed\|rejected\|cancelled\|rescheduled\|slot_blocked\|slot_unblocked), `booking` (rel, optional), `note` — **read-only in admin** |
 | `media` | `src/collections/Media.ts` | Upload collection, 5 MB limit, stored in `/public/media` |
+| `practitioners` | `src/collections/Practitioners.ts` | `name`, `photo` (rel → media), `title`, `bio`, `credentials`, `order`, `active`, `excludedServices` (hidden unless `multiPractitioner`), `user` (rel → users) — **Specialistai**; `beforeDelete` blocks deleting one who has reviews (LT "pažymėkite neaktyviu"); registered when `multiPractitioner \|\| reviews` (`registersPractitioners` in `src/lib/profile.ts`). Šiauliai: Veneta + Lina seeded as review targets only (`seeds/siauliai.ts`); `About.tsx` still hardcoded |
+| `reviews` | `src/collections/Reviews.ts` | `practitioner` (rel, required), `firstName`, `surname`/`email` (private), `text`, `status` (published\|removed\|erased), `consentAt`, `consentVersion`, `withdrawalTokenHash` (hidden, never readable), `removedAt/By`, `removalReason` (6 grounds), `removalNote`, `restoredAt/By` — **Atsiliepimai**; registered when `profile.reviews`. Create/update/delete all `false` through Payload (only `src/lib/reviews.ts` creates, via local API; only `src/lib/reviewModeration.ts` removes/restores/erases, blanking through `src/lib/reviewErasure.ts`); read = logged-in staff; `reviewActions` ui field renders `ReviewActions` |
 | `clinic-settings` | `src/globals/ClinicSettings.ts` | `clinicName`, `phone`, `email`, `address`, `workingHoursStart/End` (**advertising-only** since the inversion), `slotIntervalMinutes` ('15'\|'30'\|'60'), `openDays` (**advertising-only**) |
 
 **How to fetch in a Server Component:**
@@ -104,12 +113,14 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 | `Services` | Service card grid | `services: Service[]`, `onServiceSelect?: fn` |
 | `About` | About section | `phone: string` |
 | `Contact` | Contact section | `phone`, `email`, `address`, `hoursDisplay` |
-| `Footer` | Site footer | `phone`, `email`, `address`, `workingHoursStart`, `workingHoursEnd`, `openDays: string[]` |
+| `Footer` | Site footer; "Atsiliepimai" nav link when `profile.reviews` (server-rendered only) | `phone`, `email`, `address`, `workingHoursStart`, `workingHoursEnd`, `openDays: string[]` |
 | `Trust` | Trust signals strip | none |
 | `Quote` | Pull-quote block | none |
 | `Gallery` | Photo gallery | none |
+| `ReviewsSection` | Homepage "Atsiliepimai" — one column per active Specialistas (3 newest + count, "Visi N →" when > 3, write button), one-line disclosure link; async Server Component, rendered only under `profile.reviews` | none |
 | `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day, phone CTA when none | `services`, `preselectedSlug?`, `phone` |
 | `BookingActions` | Payload admin `AfterFields` — confirm/reject/cancel buttons | rendered via `admin.components.edit.AfterFields` in `Bookings` collection |
+| `ReviewActions` | Payload admin — Pašalinti (required ground select + optional note; the *Autoriaus atšaukimas* ground erases at once, with a confirm and no note) / Grąžinti (only within 30 days) / on a `removed` review, "Ištrinti dabar (autoriaus atšaukimas)"; hidden for non-admins and on reviews about the user's own Specialistas | `ui` field `reviewActions` in `Reviews` collection |
 | `WeekSchedule` | Payload admin `AfterDashboard` — 7-day widget: open windows (blue) + confirmed bookings (green); empty days show **Uždaryta** | registered via `admin.components.afterDashboard` in `payload.config.ts` |
 | `ScrollRevealInit` | Mounts scroll-reveal animations | none |
 
@@ -164,6 +175,7 @@ formatDate(d: Date): string   // "15 Balandis 2026 (pirmadienis)"
 ```ts
 formatDateLT(isoDate: string): string        // "2026-04-15" → "2026 m. balandžio 15 d."
 formatDuration(minutes: number): string      // 90 → "1,5 val."
+formatMonthYearLT(input: string | Date): string // "2026-12-14" / ISO timestamp (read in Europe/Vilnius) → "2026 m. gruodis"
 ```
 
 ### `src/lib/availability.ts`
@@ -184,6 +196,80 @@ createBooking(payload, input: CreateBookingInput): Promise<CreateBookingResult>
 // CreateBookingResult = { booking: { id, date, timeSlot, serviceName } } | { error: string, status: 400|404|409 }
 ```
 Validates → re-checks availability (race guard) → creates `pending` booking → fire-and-forget notifications.
+
+### `src/lib/reviewRules.ts` (pure — shared by the review form and `submitReview`)
+```ts
+validateReviewInput(input: ReviewInput): { ok: true, value } | { ok: false, errors: ReviewFieldErrors }  // LT messages keyed by field
+containsLink(text: string): boolean             // scheme / www. / bare domain on a TLD allow-list
+formatReviewerName(firstName, surname): string  // "Rūta Ž."
+normaliseReviewEmail(email: string): string     // trim + lowercase
+REVIEW_TEXT_MIN = 20, REVIEW_TEXT_MAX = 1000
+REVIEW_CONSENT_TEXTS, REVIEW_CONSENT_VERSION    // bump the version whenever a consent text changes
+REVIEW_REMOVAL_REASONS, REVIEW_STATUSES          // select options (schema + R4)
+isRemovalReason(v): boolean                      // one of the six grounds (no "kita")
+REVIEW_RESTORE_WINDOW_DAYS = 30
+isWithinRestoreWindow(removedAt, now?): boolean  // now < removedAt + 30 d
+mayModerateReview({ role, userId, practitionerUserId }): boolean  // admin, and not her own Specialistas
+```
+
+### `src/lib/reviewModeration.ts`
+```ts
+removeReview(payload, id, userId, reason, note?): Promise<ReviewModerationResult>
+restoreReview(payload, id, userId): Promise<ReviewModerationResult>
+// ReviewModerationResult = { review: { id, status } } | { error, status: 400|403|404|409 }
+withdrawConsent(payload, token: unknown): Promise<{ ok: true } | { error, status: 404 }>
+WITHDRAWAL_NOT_FOUND_MESSAGE  // the one neutral answer for unknown/used/malformed tokens
+```
+Remove: ground check (400) → self-exclusion (403) → `author_withdrawal`: from `published` or `removed` (409 otherwise) → `erased` via `blankReviewContent`, `removedBy` = staff; other grounds: `published` only (409) → `removed` + `removedAt/By`, `removalReason`, `removalNote`. Restore: self-exclusion → `removed` only, content not blanked by the purge, within 30 days (409) → `published`, removal fields cleared, `restoredAt/By` set (an `erased` review is never restorable). Withdraw: hash token → `published`/`removed` review with that hash → `erased`, blanked (token hash too, so single-use), `removedBy` null, `removalReason` `author_withdrawal`. No AuditLog, no emails.
+
+### `src/lib/reviewErasure.ts` (shared by R5 withdrawal and R6 purge)
+```ts
+blankReviewContent(payload, id, tombstone?: { status?, removedAt?, removedBy?, removalReason? }): Promise<{ id, status }>
+blankedPersonalContent(): Record<ReviewPersonalField, null>   // pure
+REVIEW_PERSONAL_FIELDS = firstName, surname, email, text, removalNote, withdrawalTokenHash
+```
+One local-API write: personal fields → null, plus any tombstone fields given. Keeps `practitioner`, dates, `status`, `removalReason`, `removedBy`, `consentAt`, `consentVersion`.
+
+### `src/lib/reviewPurge.ts`
+```ts
+purgeRemovedReviews(payload, now?): Promise<number>  // count purged
+```
+`removed` reviews with `removedAt` older than `REVIEW_RESTORE_WINDOW_DAYS` that still hold personal content → `blankReviewContent` (R5's shared helper in `reviewErasure.ts`). Status stays `removed`; the row is kept indefinitely as a tombstone. Run daily by `/api/cron/retention`.
+
+### `src/lib/reviews.ts`
+```ts
+submitReview(payload, input: SubmitReviewInput): Promise<SubmitReviewResult>
+// SubmitReviewResult = { review: { id | null } } | { error, status: 400|404|409, fieldErrors? }
+generateWithdrawalToken(): { token, hash }   hashWithdrawalToken(token): string  // SHA-256 hex
+withdrawalUrl(token): string  // `${SITE_URL}/atsiliepimai/atsaukti-sutikima#<token>`
+```
+Honeypot → fake success (id null, nothing stored) → input rules → active Specialistas → one `published` per normalised email per Specialistas (409) → create `published` with `consentAt`/`consentVersion`/token hash → fire-and-forget `review-published` receipt (raw token in the link) to the reviewer + `new-review-alert` to `notificationEmails`.
+
+### `src/lib/reviewQueries.ts` (the only public read path for reviews)
+```ts
+getHomepageReviewGroups(payload): Promise<ReviewGroup[]>          // 3 newest + count per active Specialistas
+getReviewPageGroups(payload, pages?: Record<id, n> | (specialists) => Record<id, n>): Promise<ReviewPageGroup[]>  // 10/page, clamped
+// ReviewGroup = { specialist: { id, name, photo: { url, alt } | null }, count, reviews: { id, reviewerName ("Vardas P."), text, createdAt }[] }
+// ReviewPageGroup = ReviewGroup & { page, totalPages }
+HOMEPAGE_REVIEWS_PER_SPECIALIST = 3, REVIEWS_PER_PAGE = 10
+```
+`published` only, active Specialistai by `order`, newest first; fixed 3 queries (practitioners → id/practitioner/createdAt index → hydrate shown reviews).
+
+### `src/lib/reviewPaging.ts` (pure)
+```ts
+reviewPageParamKeys(specialists): Map<id, key>   // "veneta", "lina"; shared first name → "lina-4"
+readReviewPages(searchParams, keys): Record<id, page>
+reviewPageHref(current, keys, id, page): string  // "/atsiliepimai?veneta=2&lina=3#specialistas-1" — keeps the others' pages
+specialistAnchor(id), REVIEWS_PATH
+reviewsCountLabel(n)       // "1 atsiliepimas" / "2 atsiliepimai" / "10 atsiliepimų"
+firstNameAccusativeLT(name) // "Veneta Liaudanskienė" → "Venetą"
+```
+
+### `src/lib/rateLimiter.ts`
+```ts
+createRateLimiter({ limit, windowMs, now? }): { hit(key): boolean, size(): number }  // in-memory sliding window
+clientIp(headers: Headers): string  // first X-Forwarded-For, else X-Real-IP, else 'unknown'
+```
 
 ### `src/lib/schedule.ts`
 ```ts
@@ -217,11 +303,11 @@ Each: validates state transition → updates booking → writes AuditLog → fir
 ```ts
 sendEmail(template: EmailTemplate, to: string, data: EmailData): Promise<void>
 ```
-Both functions catch and log — never rethrow. `EmailTemplate` = `'booking-received' | 'booking-confirmed' | 'booking-rejected' | 'booking-reminder' | 'new-booking-alert' | 'booking-cancelled-alert' | 'contact-enquiry-alert'`.
+Catches and logs — never rethrows. `EmailTemplate` = `'booking-received' | 'booking-confirmed' | 'booking-rejected' | 'booking-cancelled' | 'booking-reminder' | 'new-booking-alert' | 'booking-cancelled-alert' | 'contact-enquiry-alert' | 'new-review-alert' | 'review-published'`.
 
 ### `src/app/(app)/api/admin/parseAdminRequest.ts`
 ```ts
-parseAdminRequest(request, params): Promise<{ payload, userId: number, bookingId: number } | { response: NextResponse }>
+parseAdminRequest(request, params): Promise<{ payload, userId: number, id: number, bookingId: number } | { response: NextResponse }>
 ```
 Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in result` to short-circuit on 401/400.
 
@@ -234,6 +320,7 @@ Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in re
 - **DB cleanup**: `afterEach` deletes test records by the test date field
 - **Audit-log queries**: use `depth: 0` to get IDs, not populated objects
 - **Config**: `fileParallelism: false` in `vitest.config.ts` — integration tests share a real DB
+- **From a git worktree** (`.claude/worktrees/<name>`, which the devcontainer sees under `/workspaces/podologija/.claude/worktrees/`): run the main checkout's binaries with the worktree as cwd, e.g. `docker exec -w <worktree> <container> sh -c 'DATABASE_URI=postgresql://postgres@localhost:5432/<scratch_db> PAYLOAD_SECRET=… RESEND_API_KEY=test /workspaces/podologija/node_modules/.bin/vitest run'`. Use a scratch DB (`createdb`) so the worktree's schema push never touches the shared `podologija` dev DB. From Git Bash, set `MSYS_NO_PATHCONV=1` or `-w` gets mangled.
 
 ---
 
@@ -244,7 +331,7 @@ Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in re
 | `email.ts` | `sendEmail(template, to, data)` — renders + sends via Resend singleton |
 | `types.ts` | `EmailTemplate` union, `EmailData` variants |
 | `styles.ts` | Shared inline style tokens for all email templates |
-| `templates/` | 7 React Email components (received, confirmed, rejected, reminder, new-booking alert, cancelled alert, contact enquiry alert) |
+| `templates/` | 10 React Email components (received, confirmed, rejected, cancelled, reminder, new-booking alert, cancelled alert, contact enquiry alert, new-review alert, review-published receipt) |
 | `smoke-test.ts` | Run with `npx tsx src/lib/notifications/smoke-test.ts` — no API keys needed |
 | `sms.ts` | `sendSms(to, text)` — Brevo transactional SMS via raw `fetch` (`api-key` header, `BREVO_SMS_SENDER`), swallow+log, never throws. Vilnius-only; dynamically imported from `sendReminders` so Šiauliai never loads it |
 | `sms-templates.ts` | `buildReminderSms(...)` — pure LT SMS body (brand + date/time + confirm/cancel link) |
