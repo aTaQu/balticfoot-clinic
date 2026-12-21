@@ -22,12 +22,13 @@ asked for below.
 
 ## Where the live data stands (read 2026-12-21)
 
-All the numbers are already in the live admin; she saved them herself between
-15:01 and 15:03 UTC. Full snapshot: `vilnius-services-snapshot-2026-12-21.tsv`.
-The booking wizard reads those rows, so "registracijos sistema" already shows
-her prices. Only the homepage table is behind, and the fix closes that.
+She saved the numbers herself in the live admin between 15:01 and 15:03 UTC
+(snapshot: `vilnius-services-snapshot-2026-12-21.tsv`). A deploy of `main` at
+16:26 UTC, before this fix, ran the old seed and reset her six prices. The fix's
+one-time backfill writes them back on its first boot. The booking wizard reads
+the same rows, so "registracijos sistema" gets them too.
 
-| Service (slug) | She asked | Live `price` now | Number OK? | Wording, applied by the one-time backfill on deploy |
+| Service (slug) | She asked | `price` she saved | Number OK? | Wording, applied by the one-time backfill on deploy |
 |---|---|---|---|---|
 | Pirminė podologo konsultacija (`konsultacija`) | 50 € (įskaičiuojama…) | 50 | yes | note "įskaičiuojama į procedūros kainą, jei procedūra atliekama tą patį vizitą" (parentheses dropped: it prints as its own line) |
 | Higieninė pėdų priežiūra (`higienine-pedu-prieziura`) | 65 € | 65 | yes | — |
