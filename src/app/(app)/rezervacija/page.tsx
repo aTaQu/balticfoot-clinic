@@ -8,16 +8,33 @@ import BookingWizard from '@/components/BookingWizard/BookingWizard'
 import ScrollRevealInit from '@/components/ScrollRevealInit'
 import { SITE_URL } from '@/lib/constants'
 import { ALL_SERVICE_ITEMS } from '@/lib/services-catalog'
-import { resolveProfile } from '@/lib/profile'
+import { resolveProfile, type ClinicKey } from '@/lib/profile'
 import { offeredServices, type RelationshipValue } from '@/lib/practitioners'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Registracija vizitui | Baltic Foot',
-  description:
-    'Užsiregistruokite vizitui Baltic Foot podologijos klinikoje Šiauliuose. Pasirinkite paslaugą ir patogų laiką.',
-  alternates: { canonical: `${SITE_URL}/rezervacija/` },
+// Per-clinic title/description. Šiauliai's are verbatim the strings this page
+// always had; a new clinic must add its own entry (type-checked by ClinicKey).
+const META: Record<ClinicKey, { title: string; description: string }> = {
+  siauliai: {
+    title: 'Registracija vizitui | Baltic Foot',
+    description:
+      'Užsiregistruokite vizitui Baltic Foot podologijos klinikoje Šiauliuose. Pasirinkite paslaugą ir patogų laiką.',
+  },
+  vilnius: {
+    title: 'Registracija vizitui | PODOTORIUM - pėdų sanatorija',
+    description:
+      'Užsiregistruokite vizitui PODOTORIUM podologijos centre Vilniuje, Linkmenų g. 13. Pasirinkite paslaugą ir patogų laiką.',
+  },
+}
+
+export function generateMetadata(): Metadata {
+  const meta = META[resolveProfile().key]
+  return {
+    title: meta.title,
+    description: meta.description,
+    alternates: { canonical: `${SITE_URL}/rezervacija/` },
+  }
 }
 
 type Props = { searchParams: Promise<{ service?: string }> }
