@@ -1,4 +1,5 @@
 import styles from '../Trust.module.css'
+import info from './VilniusInfo.module.css'
 
 /**
  * "Apie centrą" — client doc, verbatim facts. Takes the slot and look of the
@@ -43,7 +44,11 @@ export default function VilniusAbout() {
       <div className="container">
         <div className={`${styles.trustIntro} reveal`} style={{ maxWidth: 680 }}>
           <div className={`section-label ${styles.centeredLabel}`}>Apie centrą</div>
-          <h2 id="centre-heading">PODOTORIUM — pėdų sanatorija</h2>
+          {/* Two lines, like the shopfront sign: name, then "Pėdų sanatorija". */}
+          <h2 id="centre-heading" className={info.brandHeading}>
+            <span className={info.brandName}>PODOTORIUM</span>{' '}
+            <span className={info.brandSub}>Pėdų sanatorija</span>
+          </h2>
           <p>
             PODOTORIUM – podologijos centras Vilniuje, priklausantis Baltic Foot.
             Baltic Foot jau 8 metus tiekia priemones ir įrangą podologams Baltijos

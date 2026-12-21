@@ -108,6 +108,42 @@
   font-size: 1.6rem;
   margin-bottom: 1.25rem;
 }
+.parkingHeading { margin-top: 2.5rem; }
+
+/* Street-entrance photo under the directions. Square crop keeps the sign and
+   the door; the photo's top (ceiling) and bottom (pavement) are trimmed. */
+.entrance { margin: 0; }
+.entranceImage {
+  position: relative;
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  overflow: hidden;
+}
+.entranceImage img {
+  object-fit: cover;
+  object-position: 50% 65%;
+}
+.entrance figcaption {
+  margin-top: 0.75rem;
+  font-size: 0.8rem;
+  color: var(--stone);
+}
+
+/* "Apie centrą" heading: the name on its own line, as on the shopfront sign,
+   with "Pėdų sanatorija" under it. */
+.brandHeading { line-height: 1.05; }
+.brandName {
+  display: block;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  font-size: clamp(2.5rem, 5.5vw, 3.8rem);
+}
+.brandSub {
+  display: block;
+  margin-top: 0.35rem;
+  font-weight: 600;
+  font-size: clamp(1.7rem, 3.4vw, 2.4rem);
+}
 .parking {
   list-style: none;
   padding: 0;

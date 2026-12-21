@@ -1,10 +1,11 @@
+import Image from 'next/image'
 import MapEmbed from './MapEmbed'
 import styles from './VilniusInfo.module.css'
 
 /**
- * "Kaip mus rasti" + "Automobilio statymas" — client doc, verbatim. The doc's
- * entrance photo is still to come ("atsiųsime vėliau"); add it here when it
- * arrives.
+ * "Kaip mus rasti" + "Automobilio statymas" — client doc, verbatim, with the
+ * client's photo of the street entrance under the directions (the building
+ * number isn't on the building, so the shopfront is what people look for).
  */
 const PARKING = [
   {
@@ -50,11 +51,22 @@ export default function VilniusLocation({ mapUrl }: { mapUrl: string }) {
                 įėjimas Google žemėlapyje →
               </a>
             </p>
-            <MapEmbed />
+            <figure className={styles.entrance}>
+              <div className={styles.entranceImage}>
+                <Image
+                  src="/images/vilnius/fasadas.webp"
+                  alt="PODOTORIUM įėjimas: stiklinės durys ir vitrina su iškaba „PODOTORIUM – Pėdų sanatorija“"
+                  fill
+                  sizes="(max-width: 900px) 100vw, 45vw"
+                />
+              </div>
+              <figcaption>Įėjimas iš Daugėliškio g. pusės</figcaption>
+            </figure>
           </div>
 
           <div className="reveal reveal-delay-2">
-            <h3 className={styles.subheading}>Automobilio statymas</h3>
+            <MapEmbed />
+            <h3 className={`${styles.subheading} ${styles.parkingHeading}`}>Automobilio statymas</h3>
             <ul className={styles.parking}>
               {PARKING.map((p) => (
                 <li key={p.name}>
