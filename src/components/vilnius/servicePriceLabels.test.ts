@@ -1,29 +1,44 @@
 import { describe, expect, it } from 'vitest'
 import { formatDurationLabel, formatPriceLabel } from './servicePriceLabels'
 
+const amount = (s: Parameters<typeof formatPriceLabel>[0]) => formatPriceLabel(s).amount
+const note = (priceNote: string | null) => formatPriceLabel({ price: 60, priceNote }).note
+
 describe('formatPriceLabel', () => {
   it('shows a single price when there is no "to"', () => {
-    expect(formatPriceLabel(60)).toBe('60 €')
-    expect(formatPriceLabel(60, null)).toBe('60 €')
+    expect(amount({ price: 60 })).toBe('60 €')
+    expect(amount({ price: 60, priceTo: null, priceFrom: false })).toBe('60 €')
   })
 
-  it('shows a range when "to" is above the price', () => {
-    expect(formatPriceLabel(60, 80)).toBe('60–80 €')
+  it('prefixes "nuo" when the checkbox is ticked', () => {
+    expect(amount({ price: 60, priceFrom: true })).toBe('nuo 60 €')
+  })
+
+  it('shows a range when "to" is above the price, without "nuo"', () => {
+    expect(amount({ price: 60, priceTo: 80 })).toBe('60–80 €')
+    expect(amount({ price: 60, priceTo: 80, priceFrom: true })).toBe('60–80 €')
   })
 
   it('ignores a "to" that is not above the price', () => {
-    expect(formatPriceLabel(60, 60)).toBe('60 €')
-    expect(formatPriceLabel(60, 40)).toBe('60 €')
-  })
-
-  it('prints the unit after the price', () => {
-    expect(formatPriceLabel(60, null, 'už nagą')).toBe('60 € už nagą')
-    expect(formatPriceLabel(60, 80, ' už nagą ')).toBe('60–80 € už nagą')
-    expect(formatPriceLabel(60, null, '  ')).toBe('60 €')
+    expect(amount({ price: 60, priceTo: 60 })).toBe('60 €')
+    expect(amount({ price: 60, priceTo: 40, priceFrom: true })).toBe('nuo 60 €')
   })
 
   it('writes cents with a Lithuanian decimal comma', () => {
-    expect(formatPriceLabel(12.5)).toBe('12,50 €')
+    expect(amount({ price: 12.5 })).toBe('12,50 €')
+  })
+
+  it('returns the note trimmed, or null when empty', () => {
+    expect(note('už nagą')).toBe('už nagą')
+    expect(note('  už nagą ')).toBe('už nagą')
+    expect(note('   ')).toBeNull()
+    expect(note(null)).toBeNull()
+  })
+
+  it('drops a leading separator, since the note sits on its own line', () => {
+    expect(note(', antras nagas +30 €')).toBe('antras nagas +30 €')
+    expect(note('– 3 ir daugiau')).toBe('3 ir daugiau')
+    expect(note('(1-2 nagai), 70 € (3 ir daugiau)')).toBe('(1-2 nagai), 70 € (3 ir daugiau)')
   })
 })
 

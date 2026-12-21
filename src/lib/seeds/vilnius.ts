@@ -154,10 +154,11 @@ async function seedClinicSettings(payload: Payload): Promise<void> {
  *
  * 1. One-time backfill, while no service has an `order` yet (the live DB
  *    straight after the migration that added it): give the price-list services
- *    their table order and "už nagą" unit, and deactivate the retired demo
- *    services. Prices, names and durations are left exactly as the admin set
- *    them. Once any service has an order this step never runs again, so an
- *    order, unit or reactivation the admin changes later sticks.
+ *    their table order, "nuo" and price note (the client's 2026-12-21 price
+ *    request), and deactivate the retired demo services. Prices, names and
+ *    durations are left exactly as the admin set them. Once any service has an
+ *    order this step never runs again, so an order, note or reactivation the
+ *    admin changes later sticks.
  * 2. An empty `services` table (a fresh DB) gets the whole price list. A table
  *    that has any service is never added to, so a service the admin deleted or
  *    re-slugged doesn't come back on the next boot.
@@ -175,7 +176,11 @@ async function seedServices(payload: Payload): Promise<void> {
       const res = await payload.update({
         collection: 'services',
         where: { slug: { equals: s.slug } },
-        data: { order: i + 1, ...(s.priceUnit ? { priceUnit: s.priceUnit } : {}) },
+        data: {
+          order: i + 1,
+          ...(s.priceFrom ? { priceFrom: true } : {}),
+          ...(s.priceNote ? { priceNote: s.priceNote } : {}),
+        },
       })
       backfilled += res.docs.length
     }
@@ -203,7 +208,8 @@ async function seedServices(payload: Payload): Promise<void> {
         slug: s.slug,
         price: s.price,
         duration: s.duration,
-        priceUnit: s.priceUnit,
+        priceFrom: s.priceFrom ?? false,
+        priceNote: s.priceNote,
         order: i + 1,
         icon: s.icon,
         active: true,

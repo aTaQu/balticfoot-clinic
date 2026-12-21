@@ -15,12 +15,31 @@ describe('Vilnius price list', () => {
     }
   })
 
-  it('keeps the doc\'s per-nail unit on the three nail corrections', () => {
-    expect(VILNIUS_SERVICES.filter((s) => s.priceUnit).map((s) => s.slug)).toEqual([
-      'iaugusio-nago-gydymas',
-      'traumuoto-nago-korekcija',
-      'korekcines-nagu-sistemos',
-    ])
+  it('carries the client\'s 2026-12-21 price request', () => {
+    const bySlug = new Map(VILNIUS_SERVICES.map((s) => [s.slug, s]))
+    const pick = (slug: string) => {
+      const s = bySlug.get(slug)!
+      return { price: s.price, priceFrom: s.priceFrom ?? false, priceNote: s.priceNote ?? null }
+    }
+    expect(pick('konsultacija')).toEqual({
+      price: 50,
+      priceFrom: false,
+      priceNote: 'įskaičiuojama į procedūros kainą, jei procedūra atliekama tą patį vizitą',
+    })
+    expect(pick('higienine-pedu-prieziura')).toEqual({ price: 65, priceFrom: false, priceNote: null })
+    expect(pick('medicininis-pedikiuras')).toEqual({ price: 90, priceFrom: false, priceNote: null })
+    expect(pick('hiperkeratozes-prieziura')).toEqual({ price: 70, priceFrom: false, priceNote: null })
+    expect(pick('nagu-grybelio-gydymas')).toEqual({
+      price: 50,
+      priceFrom: false,
+      priceNote: '(1-2 nagai), 70 € (3 ir daugiau)',
+    })
+    expect(pick('iaugusio-nago-gydymas')).toEqual({
+      price: 60,
+      priceFrom: true,
+      priceNote: 'antras nagas +30 €',
+    })
+    expect(pick('korekcines-nagu-sistemos')).toEqual({ price: 60, priceFrom: true, priceNote: 'už nagą' })
   })
 
   it('retires only demo-catalog services that Vilnius does not offer', () => {

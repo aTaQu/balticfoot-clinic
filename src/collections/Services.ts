@@ -4,7 +4,7 @@ import { resolveProfile } from '../lib/profile'
 // Per-clinic profile, resolved once at module load (same pattern as Bookings).
 const profile = resolveProfile()
 
-// The price/duration range, unit and order fields feed only the Vilnius
+// The "nuo", price/duration range, price note and order fields feed only the Vilnius
 // homepage price table (`VilniusServices`). Šiauliai's table is its own
 // per-specialist catalog in code, so there they would do nothing: hidden, not
 // removed, so both clinics keep one schema (same as `excludedServices`).
@@ -57,6 +57,17 @@ export const Services: CollectionConfig = {
       },
     },
     {
+      name: 'priceFrom',
+      type: 'checkbox',
+      defaultValue: false,
+      label: 'Kaina „nuo“',
+      admin: {
+        hidden: hiddenOffVilnius,
+        description:
+          'Pažymėjus kainoraštyje rodoma „nuo 60 €“. Netaikoma, jei įrašyta „Kaina iki“.',
+      },
+    },
+    {
       name: 'priceTo',
       type: 'number',
       label: 'Kaina iki',
@@ -68,12 +79,13 @@ export const Services: CollectionConfig = {
       },
     },
     {
-      name: 'priceUnit',
+      name: 'priceNote',
       type: 'text',
-      label: 'Kainos vienetas',
+      label: 'Pastaba po kainos',
       admin: {
         hidden: hiddenOffVilnius,
-        description: 'Neprivaloma, rodoma po kainos, pvz. „už nagą“.',
+        description:
+          'Neprivaloma, rodoma po kaina smulkesniu šriftu, pvz. „už nagą“ arba „antras nagas +30 €“.',
       },
     },
     {

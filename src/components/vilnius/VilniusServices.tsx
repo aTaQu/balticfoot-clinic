@@ -45,18 +45,24 @@ export default function VilniusServices({
             </tr>
           </thead>
           <tbody>
-            {services.map((s) => (
-              <tr key={s.id}>
-                <th scope="row" className={styles.name}>{s.name}</th>
-                <td className={styles.duration}>{formatDurationLabel(s.duration, s.durationTo)}</td>
-                <td className={styles.price}>{formatPriceLabel(s.price, s.priceTo, s.priceUnit)}</td>
-                <td className={styles.book}>
-                  <Link href={`/rezervacija?service=${s.slug}`} aria-label={`Registruotis: ${s.name}`}>
-                    Registruotis →
-                  </Link>
-                </td>
-              </tr>
-            ))}
+            {services.map((s) => {
+              const price = formatPriceLabel(s)
+              return (
+                <tr key={s.id}>
+                  <th scope="row" className={styles.name}>{s.name}</th>
+                  <td className={styles.duration}>{formatDurationLabel(s.duration, s.durationTo)}</td>
+                  <td className={styles.price}>
+                    <span className={styles.amount}>{price.amount}</span>
+                    {price.note ? <span className={styles.priceNote}>{price.note}</span> : null}
+                  </td>
+                  <td className={styles.book}>
+                    <Link href={`/rezervacija?service=${s.slug}`} aria-label={`Registruotis: ${s.name}`}>
+                      Registruotis →
+                    </Link>
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       </div>

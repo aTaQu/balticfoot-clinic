@@ -200,13 +200,17 @@ export interface Service {
    */
   price: number;
   /**
+   * Pažymėjus kainoraštyje rodoma „nuo 60 €“. Netaikoma, jei įrašyta „Kaina iki“.
+   */
+  priceFrom?: boolean | null;
+  /**
    * Neprivaloma. Užpildžius kainoraštyje rodoma „60–80 €“, palikus tuščią – „60 €“.
    */
   priceTo?: number | null;
   /**
-   * Neprivaloma, rodoma po kainos, pvz. „už nagą“.
+   * Neprivaloma, rodoma po kaina smulkesniu šriftu, pvz. „už nagą“ arba „antras nagas +30 €“.
    */
-  priceUnit?: string | null;
+  priceNote?: string | null;
   /**
    * Trukmė (minutėmis)
    */
@@ -581,8 +585,9 @@ export interface ServicesSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
   price?: T;
+  priceFrom?: T;
   priceTo?: T;
-  priceUnit?: T;
+  priceNote?: T;
   duration?: T;
   durationTo?: T;
   order?: T;
