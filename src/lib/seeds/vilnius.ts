@@ -19,9 +19,8 @@ import { VILNIUS_RETIRED_SLUGS, VILNIUS_SERVICES } from '../services-catalog.vil
  * replaces what the demo seed left behind, and nothing an admin changed:
  * - ClinicSettings: only while the phone is still the demo placeholder (proof
  *   nobody has edited the settings yet).
- * - Services: upserted by slug from the price list, the way the demo catalog
- *   already was on every boot; the two demo services Vilnius doesn't offer are
- *   deactivated.
+ * - Services: created from the price list only into an empty table, and
+ *   never overwritten after that: the admin owns prices (see `seedServices`).
  * - Practitioners: Lilija is added; the two fictional demo practitioners are
  *   deactivated (not deleted — any test booking keeps its reference).
  */
@@ -148,42 +147,71 @@ async function seedClinicSettings(payload: Payload): Promise<void> {
   }
 }
 
-/** Upsert the Vilnius price list by slug; deactivate the retired demo services.
- *  Long `description`s are left to admin editing (as in the shared catalog). */
+/**
+ * Services: the admin owns them. The seed never overwrites a row that exists,
+ * so a price edited in /admin survives every deploy (it used to be reset to
+ * the code's price on every boot).
+ *
+ * 1. One-time backfill, while no service has an `order` yet (the live DB
+ *    straight after the migration that added it): give the price-list services
+ *    their table order and "už nagą" unit, and deactivate the retired demo
+ *    services. Prices, names and durations are left exactly as the admin set
+ *    them. Once any service has an order this step never runs again, so an
+ *    order, unit or reactivation the admin changes later sticks.
+ * 2. An empty `services` table (a fresh DB) gets the whole price list. A table
+ *    that has any service is never added to, so a service the admin deleted or
+ *    re-slugged doesn't come back on the next boot.
+ *
+ * Long `description`s are left to admin editing (as in the shared catalog).
+ */
 async function seedServices(payload: Payload): Promise<void> {
-  let created = 0
-  let updated = 0
-  for (const s of VILNIUS_SERVICES) {
-    const data = {
-      name: s.name,
-      slug: s.slug,
-      price: s.price,
-      duration: s.duration,
-      icon: s.icon,
-      active: true,
+  const ordered = await payload.count({
+    collection: 'services',
+    where: { order: { exists: true } },
+  })
+  if (ordered.totalDocs === 0) {
+    let backfilled = 0
+    for (const [i, s] of VILNIUS_SERVICES.entries()) {
+      const res = await payload.update({
+        collection: 'services',
+        where: { slug: { equals: s.slug } },
+        data: { order: i + 1, ...(s.priceUnit ? { priceUnit: s.priceUnit } : {}) },
+      })
+      backfilled += res.docs.length
     }
-    const existing = await payload.find({
+    const retired = await payload.update({
       collection: 'services',
-      where: { slug: { equals: s.slug } },
-      limit: 1,
+      where: { slug: { in: VILNIUS_RETIRED_SLUGS }, active: { equals: true } },
+      data: { active: false },
     })
-    if (existing.totalDocs === 0) {
-      await payload.create({ collection: 'services', data })
-      created++
-    } else {
-      await payload.update({ collection: 'services', id: existing.docs[0].id, data })
-      updated++
+    if (backfilled > 0 || retired.docs.length > 0) {
+      payload.logger.info(
+        `Vilnius services backfilled: ${backfilled} ordered, ${retired.docs.length} retired`,
+      )
     }
   }
 
-  const retired = await payload.update({
-    collection: 'services',
-    where: { slug: { in: VILNIUS_RETIRED_SLUGS }, active: { equals: true } },
-    data: { active: false },
-  })
-  payload.logger.info(
-    `Vilnius services synced: ${created} created, ${updated} updated, ${retired.docs.length} retired`,
-  )
+  const any = await payload.count({ collection: 'services' })
+  if (any.totalDocs > 0) return
+
+  let created = 0
+  for (const [i, s] of VILNIUS_SERVICES.entries()) {
+    await payload.create({
+      collection: 'services',
+      data: {
+        name: s.name,
+        slug: s.slug,
+        price: s.price,
+        duration: s.duration,
+        priceUnit: s.priceUnit,
+        order: i + 1,
+        icon: s.icon,
+        active: true,
+      },
+    })
+    created++
+  }
+  if (created > 0) payload.logger.info(`Vilnius services created: ${created}`)
 }
 
 /** Lilija + her weekly schedule; the demo practitioners deactivated. */

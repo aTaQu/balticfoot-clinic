@@ -12,9 +12,15 @@ describe('Vilnius price list', () => {
     for (const s of VILNIUS_SERVICES) {
       expect(s.duration, s.name).toBeGreaterThan(0)
       expect(s.price, s.name).toBeGreaterThan(0)
-      // The wizard shows the number; the table shows the label. They agree.
-      expect(s.priceLabel, s.name).toContain(`${s.price} €`)
     }
+  })
+
+  it('keeps the doc\'s per-nail unit on the three nail corrections', () => {
+    expect(VILNIUS_SERVICES.filter((s) => s.priceUnit).map((s) => s.slug)).toEqual([
+      'iaugusio-nago-gydymas',
+      'traumuoto-nago-korekcija',
+      'korekcines-nagu-sistemos',
+    ])
   })
 
   it('retires only demo-catalog services that Vilnius does not offer', () => {

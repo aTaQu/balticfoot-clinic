@@ -1,13 +1,22 @@
 import Link from 'next/link'
-import { VILNIUS_SERVICES } from '@/lib/services-catalog.vilnius'
+import type { Service } from '../../../payload-types'
+import { formatDurationLabel, formatPriceLabel } from './servicePriceLabels'
 import styles from './VilniusServices.module.css'
 
 /**
- * "Paslaugos ir kainos" — the client doc's price table: one price per service
- * (no per-specialist split, unlike Šiauliai's `Services`). Each row links to the
+ * "Paslaugos ir kainos" — one price per service (no per-specialist split,
+ * unlike Šiauliai's `Services`). Rendered from the admin's active `services`,
+ * already sorted by `order`, so a price edited in /admin shows here on the next
+ * page load and always matches the booking wizard. Each row links to the
  * booking page with the service preselected.
  */
-export default function VilniusServices({ phone }: { phone: string }) {
+export default function VilniusServices({
+  phone,
+  services,
+}: {
+  phone: string
+  services: Service[]
+}) {
   return (
     <section className={styles.services} id="paslaugos" aria-labelledby="services-heading">
       <div className="container">
@@ -36,11 +45,11 @@ export default function VilniusServices({ phone }: { phone: string }) {
             </tr>
           </thead>
           <tbody>
-            {VILNIUS_SERVICES.map((s) => (
-              <tr key={s.slug}>
+            {services.map((s) => (
+              <tr key={s.id}>
                 <th scope="row" className={styles.name}>{s.name}</th>
-                <td className={styles.duration}>{s.durationLabel}</td>
-                <td className={styles.price}>{s.priceLabel}</td>
+                <td className={styles.duration}>{formatDurationLabel(s.duration, s.durationTo)}</td>
+                <td className={styles.price}>{formatPriceLabel(s.price, s.priceTo, s.priceUnit)}</td>
                 <td className={styles.book}>
                   <Link href={`/rezervacija?service=${s.slug}`} aria-label={`Registruotis: ${s.name}`}>
                     Registruotis →

@@ -31,7 +31,6 @@ const GALLERY: GalleryItem[] = [
 
 interface VilniusHomepageProps {
   settings: ClinicSetting
-  services: Service[]
   hoursDisplay: string
   mapUrl: string
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -40,7 +39,6 @@ interface VilniusHomepageProps {
 
 export default async function VilniusHomepage({
   settings,
-  services,
   hoursDisplay,
   mapUrl,
   jsonLd,
@@ -48,6 +46,19 @@ export default async function VilniusHomepage({
   // Same booking set-up as /rezervacija in grafikas mode: auto-select the
   // launch team-of-one practitioner and offer only her services.
   const payload = await getPayload({ config: configPromise })
+
+  // The price table and the wizard read the same rows, in the admin's order
+  // (services without an order last, then by name). Own query rather than the
+  // Šiauliai homepage's: that one sorts by name and stops at 20 services.
+  const servicesResult = await payload.find({
+    collection: 'services',
+    where: { active: { equals: true } },
+    sort: ['order', 'name'],
+    limit: 200,
+    depth: 0,
+  })
+  const services = servicesResult.docs as Service[]
+
   const practitioners = await payload.find({
     // Vilnius-only collection — absent from the siauliai-built types.
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -74,7 +85,7 @@ export default async function VilniusHomepage({
       <main>
         <VilniusHero phone={settings.phone} />
         <VilniusAbout />
-        <VilniusServices phone={settings.phone} />
+        <VilniusServices phone={settings.phone} services={services} />
         <PractitionersTeam />
         <Gallery items={GALLERY} />
         <VilniusHowToBook phone={settings.phone} />

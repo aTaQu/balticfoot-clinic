@@ -200,9 +200,25 @@ export interface Service {
    */
   price: number;
   /**
+   * Neprivaloma. Užpildžius kainoraštyje rodoma „60–80 €“, palikus tuščią – „60 €“.
+   */
+  priceTo?: number | null;
+  /**
+   * Neprivaloma, rodoma po kainos, pvz. „už nagą“.
+   */
+  priceUnit?: string | null;
+  /**
    * Trukmė (minutėmis)
    */
   duration: number;
+  /**
+   * Neprivaloma, minutėmis. Užpildžius rodoma „30–60 min“. Rezervacijos laikas visada skaičiuojamas pagal „Trukmė“.
+   */
+  durationTo?: number | null;
+  /**
+   * Vieta kainoraštyje: mažesnis skaičius rodomas aukščiau. Be numerio – sąrašo gale.
+   */
+  order?: number | null;
   description?: string | null;
   shortDescription?: string | null;
   icon?: string | null;
@@ -565,7 +581,11 @@ export interface ServicesSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
   price?: T;
+  priceTo?: T;
+  priceUnit?: T;
   duration?: T;
+  durationTo?: T;
+  order?: T;
   description?: T;
   shortDescription?: T;
   icon?: T;

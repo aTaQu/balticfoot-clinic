@@ -94,7 +94,6 @@ export default async function Home() {
     return (
       <VilniusHomepage
         settings={settings}
-        services={allServices}
         hoursDisplay={hoursDisplay}
         mapUrl={profile.site.mapUrl}
         jsonLd={jsonLd}

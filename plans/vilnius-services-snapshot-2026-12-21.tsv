@@ -1,0 +1,25 @@
+# Live Vilnius (www.podotorium.lt) services, read from /api/services on 2026-12-21
+# after the client's admin edits (15:01-15:03 UTC), before the price-table fix deploys.
+# Columns: id, slug, name, price (EUR), duration (min), icon, active, updatedAt
+1	iaugusio-nago-gydymas	Įaugusio nago korekcija	60	30	shield	true	2026-12-21T15:03:03.038Z
+2	nagu-protezavimas	Nago protezavimas	50	40	smiley	true	2026-12-21T11:17:52.197Z
+3	konsultacija	Pirminė podologo konsultacija	50	30	heart	true	2026-12-21T15:02:26.458Z
+4	skubioji-pagalba	Prioritetinis vizitas esant skausmui	70	30	activity	true	2026-12-21T11:17:51.425Z
+5	higienine-pedu-prieziura	Higieninė pėdų priežiūra	65	60	smiley	true	2026-12-21T15:02:00.764Z
+6	medicininis-pedikiuras	Probleminių pėdų priežiūra	90	120	heart	true	2026-12-21T15:01:48.502Z
+7	grybelio-odos-valdymas	Grybelio pažeistos odos valdymas	60	60	activity	true	2026-12-21T11:17:51.652Z
+8	itrukusiu-kulnu-prieziura	Įtrūkusių kulnų priežiūra	60	60	coffee	true	2026-12-21T11:17:51.599Z
+9	hiperkeratozes-prieziura	Hiperkeratozės priežiūra	70	60	shield	true	2026-12-21T15:01:36.694Z
+10	nuospaudu-salinimas	Nuospaudų šalinimas	50	30	coffee	true	2026-12-21T11:17:51.884Z
+11	karpu-prieziura	Karpų priežiūra	50	60	shield	true	2026-12-21T11:17:51.919Z
+12	hiperhidrozes-valdymas	Hiperhidrozės valdymas	60	60	activity	true	2026-12-21T11:17:51.848Z
+13	tvarstymas-iskrovos-kompensacijos	Tvarstymas ir iškrovos kompensacijos	25	30	heart	true	2026-12-21T11:17:51.987Z
+14	kitos-odos-bukles	Kitos odos būklės	60	60	activity	true	2026-12-21T11:17:51.813Z
+15	nagu-grybelio-gydymas	Grybelio pažeistų nagų valdymas	50	60	activity	true	2026-12-21T15:02:47.525Z
+16	sustorejusiu-nagu-valdymas	Sustorėjusių nagų valdymas	60	60	shield	true	2026-12-21T11:17:51.733Z
+17	tvarstymas-tamponavimas	Tvarstymas ir tamponavimas	25	30	heart	true	2026-12-21T11:17:51.957Z
+18	kitos-nagu-bukles	Kitos nagų būklės	60	60	activity	true	2026-12-21T11:17:51.772Z
+19	higieninis-manikiuras	Higieninis manikiūras su odos šveitimu	25	30	smiley	false	2026-12-21T08:05:31.869Z
+20	probleminiu-ranku-procedura	Probleminių rankų procedūra	40	60	heart	false	2026-12-21T08:05:31.865Z
+21	traumuoto-nago-korekcija	Traumuoto nago korekcija	60	30	shield	true	2026-12-21T11:17:52.069Z
+22	korekcines-nagu-sistemos	Korekcinės nagų sistemos	60	40	shield	true	2026-12-21T15:01:16.526Z
