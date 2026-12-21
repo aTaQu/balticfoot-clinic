@@ -9,7 +9,13 @@ import { resolveProfile } from './profile'
 // to the active clinic profile's siteUrl (Šiauliai's being today's live domain,
 // Vilnius's being podotorium.lt). `||` (not `??`) so the empty string the
 // ARG expands to when unpassed also falls through to the profile default.
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || resolveProfile().site.siteUrl
+//
+// The value is trimmed and any trailing slash dropped: a Railway variable pasted
+// with a trailing newline once put "…lt\n/" into every canonical, sitemap URL
+// and the robots.txt Sitemap line. Paths are always appended as "/…".
+export const SITE_URL = (
+  (process.env.NEXT_PUBLIC_SITE_URL ?? '').trim() || resolveProfile().site.siteUrl
+).replace(/\/+$/, '')
 
 // Date and calendar helpers — used by BookingWizard
 

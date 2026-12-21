@@ -57,4 +57,21 @@ describe('SITE_URL', () => {
     setEnv('https://staging.example.lt', 'vilnius')
     expect(await loadSiteUrl()).toBe('https://staging.example.lt')
   })
+
+  it('trims whitespace and a trailing newline from NEXT_PUBLIC_SITE_URL', async () => {
+    setEnv('https://www.podologija-siauliai.lt\n', undefined)
+    expect(await loadSiteUrl()).toBe('https://www.podologija-siauliai.lt')
+    setEnv('  https://www.podotorium.lt \r\n', 'vilnius')
+    expect(await loadSiteUrl()).toBe('https://www.podotorium.lt')
+  })
+
+  it('a whitespace-only NEXT_PUBLIC_SITE_URL falls back to the profile', async () => {
+    setEnv(' \n', undefined)
+    expect(await loadSiteUrl()).toBe('https://www.podologija-siauliai.lt')
+  })
+
+  it('drops a trailing slash so paths never get a double slash', async () => {
+    setEnv('https://www.podotorium.lt/', 'vilnius')
+    expect(await loadSiteUrl()).toBe('https://www.podotorium.lt')
+  })
 })
