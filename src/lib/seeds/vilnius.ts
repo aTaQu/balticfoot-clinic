@@ -122,7 +122,7 @@ async function seedClinicSettings(payload: Payload): Promise<void> {
       data: {
         clinicName: site.clinicName,
         ...CENTRE,
-        email: 'info@podologija-vilnius.lt',
+        email: 'info@podotorium.lt',
         slotIntervalMinutes: '30',
         notificationEmails: [{ email: 'balticfoot@gmail.com' }],
       },

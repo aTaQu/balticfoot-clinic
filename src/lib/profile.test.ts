@@ -57,7 +57,7 @@ describe('resolveProfile', () => {
       reviews: false,
     })
     expect(typeof profiles.vilnius.seed).toBe('function')
-    expect(profiles.vilnius.site.siteUrl).toBe('https://www.podologija-vilnius.lt')
+    expect(profiles.vilnius.site.siteUrl).toBe('https://www.podotorium.lt')
   })
 
   // Reviews (map #37 / #39): a review points at a `practitioners` record, so the
@@ -99,7 +99,7 @@ describe('resolveProfile', () => {
 
     it('vilnius → the Vilnius domain', () => {
       expect(resolveProfile({ CLINIC_PROFILE: 'vilnius' }).site.siteUrl).toBe(
-        'https://www.podologija-vilnius.lt',
+        'https://www.podotorium.lt',
       )
     })
   })

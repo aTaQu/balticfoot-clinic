@@ -25,7 +25,7 @@ ENV PAYLOAD_SECRET=${PAYLOAD_SECRET}
 # must reach the builder as a build ARG (the runtime env is too late). When no
 # ARG is passed — the Šiauliai deploy, which sets nothing new — this expands to
 # an empty string and SITE_URL falls back to the active clinic profile's siteUrl
-# (src/lib/constants.ts). Vilnius passes NEXT_PUBLIC_SITE_URL=https://www.podologija-vilnius.lt.
+# (src/lib/constants.ts). Vilnius passes NEXT_PUBLIC_SITE_URL=https://www.podotorium.lt.
 ARG NEXT_PUBLIC_SITE_URL
 ENV NEXT_PUBLIC_SITE_URL=${NEXT_PUBLIC_SITE_URL}
 

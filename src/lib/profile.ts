@@ -128,7 +128,7 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
       // The client's content doc (2026-12-08): the Vilnius centre is branded
       // PODOTORIUM, a Baltic Foot centre. Copy below is the doc's, verbatim.
       clinicName: 'PODOTORIUM - pėdų sanatorija',
-      siteUrl: 'https://www.podologija-vilnius.lt',
+      siteUrl: 'https://www.podotorium.lt',
       advertisedPhone: '+370 645 68691',
       senderEmail: 'info@podologija-vilnius.lt',
       metaTitle: 'Podologas Vilniuje | PODOTORIUM - pėdų sanatorija',

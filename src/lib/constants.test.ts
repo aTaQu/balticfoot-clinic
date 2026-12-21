@@ -50,7 +50,7 @@ describe('SITE_URL', () => {
 
   it('Vilnius profile (no NEXT_PUBLIC_SITE_URL) → the Vilnius domain', async () => {
     setEnv(undefined, 'vilnius')
-    expect(await loadSiteUrl()).toBe('https://www.podologija-vilnius.lt')
+    expect(await loadSiteUrl()).toBe('https://www.podotorium.lt')
   })
 
   it('an explicit NEXT_PUBLIC_SITE_URL wins over the profile fallback', async () => {
