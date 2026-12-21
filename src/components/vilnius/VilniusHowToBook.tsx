@@ -1,11 +1,8 @@
 import styles from './VilniusInfo.module.css'
 
 /**
- * "Kaip registruotis" — client doc, with ONE deliberate change: the doc says a
- * day before the visit the patient gets an SMS with a link to confirm it. Neither
- * exists (SMS stays off until the SMS phase — profile `sms: false`, DECISIONS
- * #21 — and there is no confirm-by-link step), so this states what the site does
- * today: an email reminder the day before, when an email was given.
+ * "Kaip registruotis" — client doc, verbatim. The day-before SMS with a
+ * confirm link is built by the SMS phase (PR #36, Vilnius `profile.sms`).
  */
 const STEPS = [
   {
@@ -17,8 +14,8 @@ const STEPS = [
     text: 'Registraciją peržiūrėsime ir patvirtinimą atsiųsime el. paštu.',
   },
   {
-    title: 'Priminimas',
-    text: 'Jei nurodėte el. pašto adresą, dieną prieš vizitą atsiųsime priminimą.',
+    title: 'Patvirtinkite vizitą',
+    text: 'Dieną prieš vizitą gausite SMS žinutę su nuoroda. Paspauskite ją ir patvirtinkite vizitą.',
   },
   {
     title: 'Atsiskaitymas vizito metu',
