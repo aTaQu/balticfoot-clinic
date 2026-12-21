@@ -33,7 +33,7 @@ export function generateMetadata(): Metadata {
   return {
     title: meta.title,
     description: meta.description,
-    alternates: { canonical: `${SITE_URL}/rezervacija/` },
+    alternates: { canonical: `${SITE_URL}/rezervacija` },
   }
 }
 

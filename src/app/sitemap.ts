@@ -28,7 +28,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   return [
     { url: SITE_URL, changeFrequency: 'weekly', priority: 1.0 },
-    { url: `${SITE_URL}/blog/`, changeFrequency: 'weekly', priority: 0.6 },
+    { url: `${SITE_URL}/blog`, changeFrequency: 'weekly', priority: 0.6 },
     // Indexable reviews page (R3 #48) — only where the reviews feature is on.
     ...(resolveProfile().reviews
       ? [{ url: `${SITE_URL}/atsiliepimai`, changeFrequency: 'weekly' as const, priority: 0.6 }]

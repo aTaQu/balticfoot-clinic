@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic'
 
 export const metadata: Metadata = {
   title: 'Privatumo politika — Baltic Foot',
-  alternates: { canonical: `${SITE_URL}/privatumo-politika/` },
+  alternates: { canonical: `${SITE_URL}/privatumo-politika` },
 }
 
 export default async function PrivatumoPage() {

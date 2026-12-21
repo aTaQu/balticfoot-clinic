@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: post.metaTitle ?? post.title,
     description: post.metaDescription ?? undefined,
-    alternates: { canonical: `${SITE_URL}/blog/${slug}/` },
+    alternates: { canonical: `${SITE_URL}/blog/${slug}` },
   }
 }
 
