@@ -27,7 +27,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 
 - **Collection slug type casts** — Payload's generated `CollectionSlug` type may not include new collections until `generate:types` runs. Use typed constants: `const BOOKINGS = 'bookings' as const` then `collection: BOOKINGS as any`.
 - **Payload relationship depth** — `payload.find()` defaults to `depth: 2`, returning full nested objects. Use `depth: 0` when you only need IDs (e.g. asserting `log.user === userId` in tests).
-- **Test env vars** — any test that imports `bookingActions.ts` or `bookings.ts` (which import `notifications/email.ts`) will fail at module load unless `RESEND_API_KEY` is set. Run as: `RESEND_API_KEY=re_test_dummy npx vitest run <file>`.
+- **Notification env is read lazily** — `notifications/email.ts` and `notifications/sms.ts` both read `BREVO_API_KEY` (one Brevo account for email + SMS) inside the send function (not at module load), so importing them needs no env. Tests mock `sendEmail`/`sendSms` rather than hitting a provider. (Email migrated from Resend to Brevo; the old `RESEND_API_KEY`-at-import gotcha no longer applies.)
 - **`slotIntervalMinutes` is a string** — stored as `'30'`/`'60'` select in Postgres. Always `parseInt()` before arithmetic.
 - **`endTime` on Bookings** — computed server-side via `beforeChange` hook, typed `string | null`. Null-guard with `flatMap` or `??` before use.
 - **Admin UI styling** — Payload admin doesn't reliably pick up Tailwind classes. Use inline `style={{ }}` with `var(--theme-*)` CSS variables (see `BookingActions.tsx`).
@@ -68,6 +68,8 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/api/contact` | `src/app/(app)/api/contact/route.ts` | POST only, no auth, no DB writes |
 | `/api/cron/reminders` | `src/app/(app)/api/cron/reminders/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, returns `{ sent, failed }` |
 | `/api/cron/retention` | `src/app/(app)/api/cron/retention/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, deletes bookings older than 730 days, then (where `profile.reviews`) purges `removed` reviews past the 30-day restore window via `purgeRemovedReviews`; returns `{ deleted, purged }` |
+| `/api/sms/action` | `src/app/(app)/api/sms/action/route.ts` | POST `{ token, action }`, link-page confirm/cancel. Vilnius-only (404 when `profile.sms` false) |
+| `/v/[token]` | `src/app/(app)/v/[token]/page.tsx` | Dynamic, tokenised patient confirm/cancel page (Patvirtinti/Atšaukti). Vilnius-only (404) |
 | `/api/[...slug]` | `src/app/(payload)/api/[...slug]/route.ts` | Payload REST + GraphQL |
 
 **Route groups:**
@@ -83,7 +85,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `users` | `src/collections/Users.ts` | `name`, `email`, `role` (admin\|staff) |
 | `services` | `src/collections/Services.ts` | `name`, `slug`, `price`, `duration` (min), `description`, `shortDescription`, `icon`, `active` |
 | `blog-posts` | `src/collections/BlogPosts.ts` | `title`, `slug` (auto), `body` (Lexical), `status` (published\|draft), `publishedAt` |
-| `bookings` | `src/collections/Bookings.ts` | `service` (rel), `date`, `timeSlot`, `endTime` (computed, nullable), `status` (pending\|confirmed\|rejected\|cancelled), `patientName/Phone/Email`, `gdprConsent` |
+| `bookings` | `src/collections/Bookings.ts` | `service` (rel), `date`, `timeSlot`, `endTime` (computed, nullable), `status` (pending\|confirmed\|rejected\|cancelled), `patientName/Phone/Email`, `gdprConsent`, `source`/`durationOverride`; **Vilnius-only (profile-gated, nullable cols on both):** `practitioner`, `client`, `smsActionToken` + `patientConfirmedAt` (`profile.sms`) |
 | `availability-windows` | `src/collections/AvailabilityWindows.ts` | `date`, `startTime`, `endTime`, `note`, `createdBy` (rel → users) — open windows (**Darbo laikai**); default-closed availability model |
 | `audit-log` | `src/collections/AuditLog.ts` | `user` (rel), `action` (confirmed\|rejected\|cancelled\|rescheduled\|slot_blocked\|slot_unblocked), `booking` (rel, optional), `note` — **read-only in admin** |
 | `media` | `src/collections/Media.ts` | Upload collection, 5 MB limit, stored in `/public/media` |
@@ -282,11 +284,12 @@ Only CONFIRMED bookings appear. Queries bookings + availability-windows in paral
 
 ### `src/lib/reminders.ts`
 ```ts
-getTomorrowVilnius(): string                          // "YYYY-MM-DD" for tomorrow in Europe/Vilnius
-sendReminders(payload, tomorrow?: string): Promise<RemindersResult>
+sendReminders(payload, tomorrow?: string, profile?): Promise<RemindersResult>
 // RemindersResult = { sent: number, failed: number }
+selectReminderChannel(profile, { patientPhone }): 'sms' | 'email'   // pure
+// getTomorrowVilnius / getTodayVilnius now live in src/lib/time.ts (re-exported here)
 ```
-Queries confirmed bookings for `tomorrow` with `reminderSent=false`. Sends `BookingReminderEmail` (always) + reminder SMS (if `smsOptIn=true`). Sets `reminderSent=true` on success. `tomorrow` param is a test seam; defaults to `getTomorrowVilnius()`.
+Queries confirmed bookings for `tomorrow` with `reminderSent=false`. **Ladder (#21): SMS → email → nothing.** `selectReminderChannel` picks SMS when `profile.sms` AND the booking has a phone (Vilnius), else email — so Šiauliai (`sms:false`) always takes the unchanged email branch. The SMS branch stores an `smsActionToken`, builds the confirm/cancel link, and **dynamically imports** `./notifications/sms` so Šiauliai never loads the SMS module (dead code-path). Sets `reminderSent=true` on success. `tomorrow`/`profile` are test seams.
 
 ### `src/lib/bookingActions.ts`
 ```ts
@@ -314,7 +317,7 @@ Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in re
 ## Test conventions
 
 - **Dates**: always far-future (year 2099) to avoid collisions with real clinic data
-- **Run**: `RESEND_API_KEY=re_test_dummy SMSAPI_TOKEN=test_dummy npx vitest run <file>`
+- **Run** (devcontainer only): `npx vitest run <file>` — notification providers are mocked, so no API keys are needed; integration tests need the in-container Postgres (`DATABASE_URI`/`PAYLOAD_SECRET` from `devcontainer.json`).
 - **DB cleanup**: `afterEach` deletes test records by the test date field
 - **Audit-log queries**: use `depth: 0` to get IDs, not populated objects
 - **Config**: `fileParallelism: false` in `vitest.config.ts` — integration tests share a real DB
@@ -331,6 +334,10 @@ Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in re
 | `styles.ts` | Shared inline style tokens for all email templates |
 | `templates/` | 10 React Email components (received, confirmed, rejected, cancelled, reminder, new-booking alert, cancelled alert, contact enquiry alert, new-review alert, review-published receipt) |
 | `smoke-test.ts` | Run with `npx tsx src/lib/notifications/smoke-test.ts` — no API keys needed |
+| `sms.ts` | `sendSms(to, text)` — Brevo transactional SMS via raw `fetch` (`api-key` header, `BREVO_SMS_SENDER`), swallow+log, never throws. Vilnius-only; dynamically imported from `sendReminders` so Šiauliai never loads it |
+| `sms-templates.ts` | `buildReminderSms(...)` — pure LT SMS body (brand + date/time + confirm/cancel link) |
+
+**Related SMS lib (outside `notifications/`):** `src/lib/patientBookingReply.ts` — `resolvePatientReplyEffect`, `generateActionToken`, `applyPatientReply` (link-only: token lookup → confirm/cancel; a cancel writes a `user: null` AuditLog row), `findBookingByToken`. Option A is link-only, so there is no SMS-reply parser or inbound webhook.
 
 ---
 

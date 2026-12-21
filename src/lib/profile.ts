@@ -117,9 +117,13 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     scheduleMode: 'grafikas',
     multiPractitioner: true,
     clients: true,
-    // Flips to true only once the SMS-sending phase (Messente) lands; until
-    // then the reminder path never enters the SMS branch.
-    sms: false,
+    // SMS phase (map #14, Option A) is built: Brevo transactional SMS + reminder
+    // ladder + tokenised confirm/cancel link (no SMS-reply path). Enabled for
+    // Vilnius. Šiauliai stays `sms:false` permanently and never enters the SMS
+    // branch. Runtime note: the SMS only actually sends once `BREVO_API_KEY` (and
+    // an LT-permitted `BREVO_SMS_SENDER`) are set on the Vilnius Railway service —
+    // until then sends log and no-op (sendSms never throws).
+    sms: true,
     // Off until the clinic switches reviews on — a flag flip: its practitioners
     // (with photos) are already the review targets.
     reviews: false,
