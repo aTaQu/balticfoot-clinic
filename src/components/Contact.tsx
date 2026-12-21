@@ -17,9 +17,11 @@ interface ContactProps {
   email: string
   address: string
   hoursDisplay: string
+  /** "Atidaryti žemėlapyje" target — the clinic profile's `site.mapUrl`. */
+  mapUrl: string
 }
 
-export default function Contact({ phone, email, address, hoursDisplay }: ContactProps) {
+export default function Contact({ phone, email, address, hoursDisplay, mapUrl }: ContactProps) {
   const [form, setForm] = useState<FormState>(INITIAL);
   const [errors, setErrors] = useState<Set<string>>(new Set());
   const [submitted, setSubmitted] = useState(false);
@@ -114,7 +116,7 @@ export default function Contact({ phone, email, address, hoursDisplay }: Contact
                   <div className={styles.contactDetailLabel}>Adresas</div>
                   <div className={styles.contactDetailValue}>{address}</div>
                   <a
-                    href="https://share.google/1uisUCxxuErwNiKbh"
+                    href={mapUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={styles.contactMapLink}

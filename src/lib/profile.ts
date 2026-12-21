@@ -47,6 +47,17 @@ export interface ClinicSite {
   metaTitle: string
   /** Root document meta description (same file / rationale as metaTitle). */
   metaDescription: string
+  /** Optional root `<meta name="keywords">`. Unset → no keywords tag (Šiauliai
+   *  never had one, so leaving it unset keeps its `<head>` unchanged). */
+  metaKeywords?: string[]
+  /** "Atidaryti žemėlapyje" link in the homepage Contact section. Previously
+   *  hardcoded to the Šiauliai map in `Contact.tsx`. */
+  mapUrl: string
+  /** Text wordmark shown instead of the Baltic Foot logo image in the nav and
+   *  footer. Unset → the Baltic Foot logo/markup, unchanged (Šiauliai). */
+  wordmark?: { name: string; tagline: string }
+  /** Footer brand blurb. Unset → the original Šiauliai tagline. */
+  footerTagline?: string
 }
 
 export interface ClinicProfile {
@@ -97,6 +108,8 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
       metaTitle: 'Baltic Foot — Venetos Liaudanskienės podologijos kabinetai',
       metaDescription:
         'Profesionali podologijos priežiūra Lietuvoje. Saugus aparatinis pedikiūras, įaugusio nago korekcija Titano Siūlu, probleminių pėdų procedūros. Registruokitės: +370 699 80980',
+      // Verbatim the link previously hardcoded in Contact.tsx.
+      mapUrl: 'https://share.google/1uisUCxxuErwNiKbh',
     },
   },
   vilnius: {
@@ -112,13 +125,36 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     reviews: false,
     seed: vilniusSeed,
     site: {
-      clinicName: 'Baltic Foot Vilnius',
+      // The client's content doc (2026-12-08): the Vilnius centre is branded
+      // PODOTORIUM, a Baltic Foot centre. Copy below is the doc's, verbatim.
+      clinicName: 'PODOTORIUM - pėdų sanatorija',
       siteUrl: 'https://www.podologija-vilnius.lt',
-      advertisedPhone: '',
+      advertisedPhone: '+370 645 68691',
       senderEmail: 'info@podologija-vilnius.lt',
-      metaTitle: 'Baltic Foot Vilnius — podologijos kabinetai',
+      metaTitle: 'Podologas Vilniuje | PODOTORIUM - pėdų sanatorija',
       metaDescription:
-        'Profesionali podologijos priežiūra Vilniuje. Aparatinis pedikiūras, įaugusio nago korekcija, probleminių pėdų procedūros. Registruokitės internetu.',
+        'Podologijos centras Vilniuje, Linkmenų g. 13. Probleminių pėdų ir odos priežiūra. Įaugusių ir grybelio pažeistų nagų priežiūra. Nuospaudų šalinimas. Registracija internetu ir telefonu.',
+      metaKeywords: [
+        'podologas Vilnius',
+        'podologijos klinika Vilnius',
+        'medicininis pedikiūras Vilnius',
+        'gydomasis pedikiūras Vilniuje',
+        'pedikiūras Vilnius',
+        'nagų grybelio gydymas Vilnius',
+        'grybelio pažeistų nagų pedikiūras',
+        'įaugęs nagas gydymas Vilnius',
+        'nuospaudų šalinimas Vilnius',
+        'mozolių gydymas Vilniuje',
+        'pėdų priežiūra Vilnius',
+        'probleminių pėdų pedikiūras',
+        'pėdų priežiūros centras Vilnius',
+        'higieninis pedikiūras Vilnius',
+        'podologas Šnipiškės',
+      ],
+      mapUrl: 'https://maps.app.goo.gl/jMJA38u7oLrYrTjp7',
+      wordmark: { name: 'PODOTORIUM', tagline: 'Pėdų sanatorija' },
+      footerTagline:
+        'Podologijos centras Vilniuje, priklausantis Baltic Foot. Profesionali pėdų, nagų ir odos priežiūra Linkmenų g. 13.',
     },
   },
 }

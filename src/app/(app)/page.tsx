@@ -20,6 +20,7 @@ import ScrollRevealInit from '@/components/ScrollRevealInit'
 import { SITE_URL } from '@/lib/constants'
 import { ALL_SERVICE_ITEMS } from '@/lib/services-catalog'
 import { resolveProfile } from '@/lib/profile'
+import VilniusHomepage from '@/components/vilnius/VilniusHomepage'
 
 export const metadata: Metadata = {
   alternates: { canonical: `${SITE_URL}/` },
@@ -87,6 +88,20 @@ export default async function Home() {
   const daysLabel = openDays.length > 1 ? `${firstDay}–${lastDay}` : firstDay
   const hoursDisplay = `${daysLabel}\n${settings.workingHoursStart}–${settings.workingHoursEnd}`
 
+  // Vilnius (PODOTORIUM) has its own homepage content (client doc 2026-12-08).
+  // Everything below this branch is the Šiauliai homepage, unchanged.
+  if (profile.key === 'vilnius') {
+    return (
+      <VilniusHomepage
+        settings={settings}
+        services={allServices}
+        hoursDisplay={hoursDisplay}
+        mapUrl={profile.site.mapUrl}
+        jsonLd={jsonLd}
+      />
+    )
+  }
+
   return (
     <>
       <script
@@ -115,6 +130,7 @@ export default async function Home() {
           email={settings.email}
           address={settings.address}
           hoursDisplay={hoursDisplay}
+          mapUrl={profile.site.mapUrl}
         />
       </main>
       <Footer

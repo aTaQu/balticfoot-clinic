@@ -120,11 +120,22 @@ describe('resolveProfile', () => {
       )
     })
 
+    it('siauliai keeps its map link, logo and footer tagline (no overrides set)', () => {
+      const { site } = profiles.siauliai
+      // Verbatim the link previously hardcoded in Contact.tsx.
+      expect(site.mapUrl).toBe('https://share.google/1uisUCxxuErwNiKbh')
+      // Unset → Navigation/Footer/layout render their original Šiauliai markup.
+      expect(site.wordmark).toBeUndefined()
+      expect(site.footerTagline).toBeUndefined()
+      expect(site.metaKeywords).toBeUndefined()
+    })
+
     it('vilnius sends and is titled as itself', () => {
       const { site } = profiles.vilnius
       expect(site.senderEmail).toBe('info@podologija-vilnius.lt')
-      expect(site.metaTitle).toBe('Baltic Foot Vilnius — podologijos kabinetai')
+      expect(site.metaTitle).toBe('Podologas Vilniuje | PODOTORIUM - pėdų sanatorija')
       expect(site.metaDescription).toContain('Vilniuje')
+      expect(site.mapUrl).not.toBe(profiles.siauliai.site.mapUrl)
       // No Šiauliai leakage in the Vilnius identity.
       expect(site.senderEmail).not.toContain('siauliai')
       expect(site.metaTitle).not.toContain('Venetos')

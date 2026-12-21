@@ -20,6 +20,9 @@ export default function Footer({ phone, email, address, workingHoursStart, worki
   const firstDay = DAY_SHORT_LT[openDays[0]] ?? openDays[0] ?? ''
   const lastDay = DAY_SHORT_LT[openDays[openDays.length - 1]] ?? openDays[openDays.length - 1] ?? ''
   const daysLabel = openDays.length > 1 ? `${firstDay}–${lastDay}` : firstDay
+  // Vilnius brands itself via the profile; Šiauliai sets none of these, so its
+  // footer renders exactly as before.
+  const { wordmark, footerTagline } = resolveProfile().site
 
   return (
     <footer id="kontaktai" className={styles.footer} aria-label="Puslapio apačia">
@@ -29,13 +32,17 @@ export default function Footer({ phone, email, address, workingHoursStart, worki
           {/* Col 1 — Brand */}
           <div className={styles.footerCol}>
             <div className={styles.footerLogo}>
-              <span className={styles.footerLogoMain}>Baltic Foot</span>
-              <span className={styles.footerLogoSub}>Podologijos kabinetai</span>
+              <span className={styles.footerLogoMain}>{wordmark?.name ?? 'Baltic Foot'}</span>
+              <span className={styles.footerLogoSub}>{wordmark?.tagline ?? 'Podologijos kabinetai'}</span>
             </div>
+            {footerTagline ? (
+              <p className={styles.footerTagline}>{footerTagline}</p>
+            ) : (
             <p className={styles.footerTagline}>
               Profesionali pėdų priežiūra su šiluma ir rūpesčiu. Venetos
               Liaudanskienės kabinetas — jūsų pėdų sveikatai.
             </p>
+            )}
             {/* Social links — URLs to be provided by client before enabling
             <div className={styles.footerSocial}>
               <a
@@ -117,7 +124,11 @@ export default function Footer({ phone, email, address, workingHoursStart, worki
         </div>
 
         <div className={styles.footerBottom}>
+          {wordmark ? (
+            <span>© {new Date().getFullYear()} {wordmark.name}. Visos teisės saugomos.</span>
+          ) : (
           <span>© {new Date().getFullYear()} Baltic Foot. Visos teisės saugomos.</span>
+          )}
           <Link href="/privatumo-politika" className={styles.footerPrivacy}>Privatumo politika</Link>
           <span>
             Svetainę sukūrė{' '}

@@ -106,15 +106,16 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 
 | Component | What it does | Notable props |
 |-----------|-------------|---------------|
-| `Navigation` | Top nav bar | none |
+| `Navigation` | Top nav bar — server wrapper reading the profile's `site.wordmark`, renders `NavigationClient` (Baltic Foot logo image when no wordmark) | none |
 | `Hero` | Homepage hero section | `phone: string` |
 | `Services` | Service card grid | `services: Service[]`, `onServiceSelect?: fn` |
 | `About` | About section | `phone: string` |
-| `Contact` | Contact section | `phone`, `email`, `address`, `hoursDisplay` |
+| `Contact` | Contact section | `phone`, `email`, `address`, `hoursDisplay`, `mapUrl` (profile `site.mapUrl`) |
 | `Footer` | Site footer; "Atsiliepimai" nav link when `profile.reviews` (server-rendered only) | `phone`, `email`, `address`, `workingHoursStart`, `workingHoursEnd`, `openDays: string[]` |
 | `Trust` | Trust signals strip | none |
 | `Quote` | Pull-quote block | none |
-| `Gallery` | Photo gallery | none |
+| `Gallery` | Photo gallery | `items?` (defaults to the Šiauliai photos) |
+| `vilnius/*` | **Vilnius (PODOTORIUM) homepage only** — `VilniusHomepage` (composition, rendered by `page.tsx` when `profile.key === 'vilnius'`), `VilniusHero`, `VilniusAbout`, `VilniusServices` (price table from `services-catalog.vilnius.ts`), `VilniusHowToBook`, `VilniusFaq`, `VilniusLocation` + `MapEmbed` (click-to-load Google map). Images in `public/images/vilnius/` | — |
 | `ReviewsSection` | Homepage "Atsiliepimai" — one column per active Specialistas (3 newest + count, "Visi N →" when > 3, write button), one-line disclosure link; async Server Component, rendered only under `profile.reviews` | none |
 | `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day, phone CTA when none | `services`, `preselectedSlug?`, `phone` |
 | `BookingActions` | Payload admin `AfterFields` — confirm/reject/cancel buttons | rendered via `admin.components.edit.AfterFields` in `Bookings` collection |

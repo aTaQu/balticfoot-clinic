@@ -4,8 +4,9 @@ import type { Payload } from 'payload'
  * Shared demo service catalog + idempotent upsert loop.
  *
  * Extracted verbatim from the original Šiauliai seed so both clinics seed the
- * same generic podiatry catalog. Šiauliai keeps it as its live price list; the
- * Vilnius DEMO seed reuses it as placeholder content (T9/#34). The data and the
+ * same generic podiatry catalog. Šiauliai keeps it as its live price list. (The
+ * Vilnius seed used it as placeholder content (T9/#34) until Vilnius got its own
+ * price list, `services-catalog.vilnius.ts`.) The data and the
  * upsert behaviour are unchanged from the inline version `siauliaiSeed` used, so
  * the Šiauliai seed output stays byte-identical.
  *
