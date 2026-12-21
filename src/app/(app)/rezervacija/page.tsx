@@ -8,7 +8,7 @@ import BookingWizard from '@/components/BookingWizard/BookingWizard'
 import ScrollRevealInit from '@/components/ScrollRevealInit'
 import { SITE_URL } from '@/lib/constants'
 import { ALL_SERVICE_ITEMS } from '@/lib/services-catalog'
-import { resolveProfile, type ClinicKey } from '@/lib/profile'
+import { bookingClinicLabel, resolveProfile, type ClinicKey } from '@/lib/profile'
 import { offeredServices, type RelationshipValue } from '@/lib/practitioners'
 
 export const dynamic = 'force-dynamic'
@@ -88,6 +88,8 @@ export default async function RezervacijaPage({ searchParams }: Props) {
     services = allServices.filter((s) => !venetaOnlySlugs.has(s.slug))
   }
 
+  const clinicLabel = bookingClinicLabel(profile.site)
+
   return (
     <>
       <Navigation />
@@ -98,6 +100,9 @@ export default async function RezervacijaPage({ searchParams }: Props) {
           preselectedSlug={serviceSlug ?? null}
           phone={settings.phone}
           practitionerId={practitionerId}
+          // Only clinics with their own brand pass a label (Šiauliai keeps the
+          // wizard's default and its props stay exactly as before).
+          {...(clinicLabel ? { clinicLabel } : {})}
         />
       </main>
       <Footer

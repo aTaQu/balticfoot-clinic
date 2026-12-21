@@ -160,6 +160,17 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
 }
 
 /**
+ * Clinic line for the booking wizard's confirmation summary: the wordmark
+ * ("PODOTORIUM — pėdų sanatorija"), or undefined for a clinic without one,
+ * which keeps the wizard's Šiauliai default.
+ */
+export function bookingClinicLabel(site: Pick<ClinicSite, 'wordmark'>): string | undefined {
+  return site.wordmark
+    ? `${site.wordmark.name} — ${site.wordmark.tagline.toLocaleLowerCase('lt')}`
+    : undefined
+}
+
+/**
  * Whether the `practitioners` collection is registered for a profile.
  *
  * Needed when bookings are per-Specialistas (`multiPractitioner`) OR when

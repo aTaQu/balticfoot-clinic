@@ -9,6 +9,7 @@ import BookingWizard from '@/components/BookingWizard/BookingWizard'
 import Footer from '@/components/Footer'
 import ScrollRevealInit from '@/components/ScrollRevealInit'
 import { offeredServices, type RelationshipValue } from '@/lib/practitioners'
+import { bookingClinicLabel, resolveProfile } from '@/lib/profile'
 import VilniusHero from './VilniusHero'
 import VilniusAbout from './VilniusAbout'
 import VilniusServices from './VilniusServices'
@@ -81,6 +82,7 @@ export default async function VilniusHomepage({
           services={bookable}
           phone={settings.phone}
           practitionerId={selected?.id ?? null}
+          clinicLabel={bookingClinicLabel(resolveProfile().site)}
         />
         <VilniusFaq />
         <Contact

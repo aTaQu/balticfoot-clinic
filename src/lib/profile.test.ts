@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { resolveProfile, profiles, registersPractitioners } from './profile'
+import { resolveProfile, profiles, registersPractitioners, bookingClinicLabel } from './profile'
 
 // Pure unit test — no DB, no Payload boot. resolveProfile is env in → profile out.
 
@@ -118,6 +118,11 @@ describe('resolveProfile', () => {
       expect(site.metaDescription).toBe(
         'Profesionali podologijos priežiūra Lietuvoje. Saugus aparatinis pedikiūras, įaugusio nago korekcija Titano Siūlu, probleminių pėdų procedūros. Registruokitės: +370 699 80980',
       )
+    })
+
+    it('booking wizard clinic line: wordmark for vilnius, default for siauliai', () => {
+      expect(bookingClinicLabel(profiles.vilnius.site)).toBe('PODOTORIUM — pėdų sanatorija')
+      expect(bookingClinicLabel(profiles.siauliai.site)).toBeUndefined()
     })
 
     it('siauliai keeps its map link, logo and footer tagline (no overrides set)', () => {

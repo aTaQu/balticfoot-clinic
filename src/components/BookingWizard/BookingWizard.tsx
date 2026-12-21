@@ -86,9 +86,12 @@ interface BookingWizardProps {
   // availability lookups and the booking submission. Omitted/null under
   // Šiauliai, where every fetch and the POST are byte-for-byte unchanged.
   practitionerId?: string | number | null
+  /** Clinic line in the confirmation summary. Defaults to the Šiauliai text;
+   *  clinics with their own brand (profile `site.wordmark`) pass theirs. */
+  clinicLabel?: string
 }
 
-export default function BookingWizard({ services, preselectedSlug, phone, practitionerId = null }: BookingWizardProps) {
+export default function BookingWizard({ services, preselectedSlug, phone, practitionerId = null, clinicLabel = 'Baltic Foot — Podologijos kabinetai' }: BookingWizardProps) {
   const [step, setStep] = useState(1)
   const [state, setState] = useState<BookingState>(INITIAL_STATE)
   const [submitted, setSubmitted] = useState(false)
@@ -552,7 +555,7 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                         </svg>
                         <div>
                           <h4>Vizito informacija</h4>
-                          <p>Baltic Foot — Podologijos kabinetai</p>
+                          <p>{clinicLabel}</p>
                         </div>
                       </div>
                       <div className={styles.confirmRows}>
