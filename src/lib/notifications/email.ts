@@ -1,5 +1,5 @@
 import { render } from '@react-email/render'
-import type { EmailTemplate, EmailData, EmailAttachment, BookingEmailData, BookingRejectedEmailData, BookingCancelledEmailData, NewBookingAlertEmailData, BookingCancelledAlertEmailData, ContactEnquiryAlertEmailData, NewReviewAlertEmailData, ReviewPublishedEmailData, GiftVoucherOrderEmailData, GiftVoucherOrderAlertEmailData, GiftVoucherCouponEmailData } from './types'
+import type { EmailTemplate, EmailData, EmailAttachment, BookingEmailData, BookingRejectedEmailData, BookingCancelledEmailData, NewBookingAlertEmailData, BookingCancelledAlertEmailData, ContactEnquiryAlertEmailData, NewReviewAlertEmailData, ReviewPublishedEmailData, GiftVoucherOrderEmailData, GiftVoucherOrderAlertEmailData, GiftVoucherCouponEmailData, GiftVoucherWithdrawalEmailData, GiftVoucherWithdrawalAlertEmailData } from './types'
 import { BookingReceivedEmail } from './templates/BookingReceivedEmail'
 import { BookingConfirmedEmail } from './templates/BookingConfirmedEmail'
 import { BookingRejectedEmail } from './templates/BookingRejectedEmail'
@@ -13,6 +13,8 @@ import { ReviewPublishedEmail } from './templates/ReviewPublishedEmail'
 import { GiftVoucherOrderEmail } from './templates/GiftVoucherOrderEmail'
 import { GiftVoucherOrderAlertEmail } from './templates/GiftVoucherOrderAlertEmail'
 import { GiftVoucherCouponEmail } from './templates/GiftVoucherCouponEmail'
+import { GiftVoucherWithdrawalEmail } from './templates/GiftVoucherWithdrawalEmail'
+import { GiftVoucherWithdrawalAlertEmail } from './templates/GiftVoucherWithdrawalAlertEmail'
 import { resolveProfile } from '../profile'
 
 /** `number`: the gift voucher the message is about, undefined for every other template. */
@@ -30,6 +32,8 @@ const subjects = (brand: string, number?: string): Record<EmailTemplate, string>
   'gift-voucher-order':       `Dovanų kupono užsakymas ${number}`,
   'gift-voucher-order-alert': `Naujas dovanų kupono užsakymas ${number}`,
   'gift-voucher-coupon':      `Jūsų dovanų kuponas ${number}`,
+  'gift-voucher-withdrawal':       `Gavome jūsų sutarties atsisakymą – ${number}`,
+  'gift-voucher-withdrawal-alert': `Dovanų kupono ${number} atsisakyta`,
 })
 
 // Each template function is typed to its own data shape; callers pass the correct
@@ -48,6 +52,8 @@ const TEMPLATES: Record<EmailTemplate, (data: EmailData) => React.ReactElement> 
   'gift-voucher-order':       (d) => GiftVoucherOrderEmail(d as GiftVoucherOrderEmailData),
   'gift-voucher-order-alert': (d) => GiftVoucherOrderAlertEmail(d as GiftVoucherOrderAlertEmailData),
   'gift-voucher-coupon':      (d) => GiftVoucherCouponEmail(d as GiftVoucherCouponEmailData),
+  'gift-voucher-withdrawal':       (d) => GiftVoucherWithdrawalEmail(d as GiftVoucherWithdrawalEmailData),
+  'gift-voucher-withdrawal-alert': (d) => GiftVoucherWithdrawalAlertEmail(d as GiftVoucherWithdrawalAlertEmailData),
 }
 
 /** Whether the mail service accepted the message. Most callers ignore it: it never throws. */

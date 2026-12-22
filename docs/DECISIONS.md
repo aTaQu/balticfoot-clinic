@@ -665,3 +665,16 @@ First build ticket of spec #61 (decisions on map #54, tickets #55–#60): the co
 - **The buttons wait for unsaved edits to be saved**, because the server sends to the saved address and a refresh would drop the edits.
 - **Gift vouchers are for the `admin` role only**, and so is their section of the clinic settings. The spec let any logged-in user act on a coupon, but it was written before the roles were defined: coupons hold buyers' personal data, and that section holds the bank account buyers pay into.
 - **The public order route moved to `/api/gift-voucher-orders`.** At `/api/gift-vouchers` it took the admin's own save address, so staff could not create a coupon: the clash `routeShadowing.test.ts` now guards against.
+
+## G5 (#66) — Withdrawing, and refunds — implemented 2026-12-22
+
+`/dovanu-kuponai/atsisakyti`, its emails, „Atsisakyti pirkėjo prašymu“ and „Pažymėti grąžintu“. Built to #60; these are implementation choices.
+
+- **Every status change locks the coupon's row first** (`changeVoucher` in `giftVouchers.ts`), and checks and writes in that one transaction. Paid and withdrawn at the same moment could otherwise leave a valid coupon whose buyer was told there is nothing to pay. Marking paid and used go through it too.
+- **One route for both steps**, `/api/gift-voucher-withdrawals`: it withdraws only on `confirm: true`. Both steps count towards the 10 attempts per hour, because checking the details answers the same question a guesser would ask.
+- **The server repeats every check on confirming.** The summary the buyer saw is never trusted.
+- **The buyer's confirmation email is waited for**, unlike the other emails: it is their proof, so the screen says if it didn't go out. The withdrawal stands either way.
+- **Staff can withdraw after day 14**, since a buyer may have written in time. The refund date counts from the day staff enter it, so the confirmation dialog says to count from the buyer's letter if that was earlier.
+- **The alert goes out for a staff withdrawal too**: the person at the desk may not be the one who makes the transfer.
+- **Marking a withdrawn coupon paid is refused with a reminder to return the transfer**, because a buyer can withdraw after sending the money but before it arrives.
+- **„Atsisakyti sutarties čia“ sits in the footer's link column**, not in the faint bottom line: the law asks for it to be easy to see. It follows the terms page, so it stays after sales stop. `Footer` is now async; without gift vouchers it makes no query.

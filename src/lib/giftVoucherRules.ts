@@ -6,6 +6,7 @@
  * exactly the same rules.
  */
 
+import { formatDateLT } from './format'
 import { containsLink } from './reviewRules'
 
 export const GIFT_VOUCHER_STATUSES = [
@@ -61,6 +62,9 @@ export const MIN_DAYS_TO_USE = 30
 export const VOUCHER_ORDER_PATH = '/dovanu-kuponai'
 export const VOUCHER_TERMS_PATH = '/dovanu-kuponai/taisykles'
 export const VOUCHER_WITHDRAWAL_PATH = '/dovanu-kuponai/atsisakyti'
+
+/** The withdrawal page with the coupon number filled in (#60). The number isn't secret; the email is the check. */
+export const withdrawalPath = (number: string) => `${VOUCHER_WITHDRAWAL_PATH}?numeris=${encodeURIComponent(number)}`
 
 // --- Numbers: <prefix>-<year>-<NNN> -----------------------------------------
 
@@ -214,10 +218,16 @@ function nameError(name: string, missing: string): string | undefined {
   if (containsLink(name)) return 'Čia negali būti nuorodų ar interneto adresų.'
 }
 
+const tidy = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '')
+
+function emailError(email: string): string | undefined {
+  if (!email) return 'Įrašykite el. pašto adresą.'
+  if (email.length > 254 || !EMAIL.test(email)) return 'Neteisingas el. pašto adresas.'
+}
+
 export function validateVoucherOrder(
   input: VoucherOrderInput,
 ): { ok: true; value: ValidVoucherOrder } | { ok: false; errors: VoucherOrderErrors } {
-  const tidy = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '')
   const amount = parseAmount(input.amount)
   const buyerName = tidy(input.buyerName)
   const buyerEmail = tidy(input.buyerEmail).toLowerCase()
@@ -229,8 +239,8 @@ export function validateVoucherOrder(
   }
   const buyerNameError = nameError(buyerName, 'Įrašykite savo vardą.')
   if (buyerNameError) errors.buyerName = buyerNameError
-  if (!buyerEmail) errors.buyerEmail = 'Įrašykite el. pašto adresą.'
-  else if (buyerEmail.length > 254 || !EMAIL.test(buyerEmail)) errors.buyerEmail = 'Neteisingas el. pašto adresas.'
+  const buyerEmailError = emailError(buyerEmail)
+  if (buyerEmailError) errors.buyerEmail = buyerEmailError
   const recipientError = nameError(recipientName, 'Įrašykite gavėjo vardą ir pavardę.')
   if (recipientError) errors.recipientName = recipientError
   else if (!recipientName.includes(' ')) errors.recipientName = 'Įrašykite ir vardą, ir pavardę.'
@@ -246,7 +256,7 @@ const PAY_REFUSALS: Record<string, string> = {
   active: 'Kuponas jau apmokėtas.',
   redeemed: 'Kuponas jau panaudotas.',
   expired: 'Kuponas nebegalioja.',
-  withdrawn: 'Pirkėjas atsisakė kupono.',
+  withdrawn: 'Pirkėjas atsisakė kupono. Jei gavote pavedimą, grąžinkite jį pirkėjui.',
 }
 
 /**
@@ -289,4 +299,74 @@ export function redeemRefusal(
     return REDEEM_REFUSALS.expired
   }
   return null
+}
+
+// --- Withdrawing (Sutarties atsisakymas, #60) -------------------------------
+
+/** The last day the buyer may withdraw online, as YYYY-MM-DD: open to its end, Vilnius time. */
+export const withdrawalLastDay = (orderedAt: string) => addDays(vilniusDay(orderedAt), WITHDRAWAL_DAYS)
+
+/** Paid for, so the full amount goes back. A used coupon counts too: that risk is accepted (#60). */
+export const owesRefund = (status: string) => status === 'active' || status === 'redeemed'
+
+const WITHDRAWAL_REFUSALS: Record<string, string> = {
+  lapsed: 'Užsakymas neapmokėtas ir nebegalioja. Mokėti nieko nereikia.',
+  expired: 'Kuponas nebegalioja.',
+  withdrawn: 'Šio kupono sutarties jau atsisakyta.',
+}
+
+/** Why a purchase can't be withdrawn from at all, or null if it can. The only limit when staff do it. */
+export function withdrawalRefusal(voucher: { status: string }): string | null {
+  if (voucher.status === 'awaiting_payment' || owesRefund(voucher.status)) return null
+  return WITHDRAWAL_REFUSALS[voucher.status] ?? 'Sutarties atsisakyti negalima.'
+}
+
+/** The same for a buyer on the site: only what was bought there, and only for 14 days. */
+export function onlineWithdrawalRefusal(
+  voucher: { status: string; source?: string | null; orderedAt: string },
+  now: Date = new Date(),
+): string | null {
+  const refusal = withdrawalRefusal(voucher)
+  if (refusal) return refusal
+  if (voucher.source !== 'online') return 'Šis kuponas pirktas ne svetainėje. Dėl jo kreipkitės į kliniką.'
+  const lastDay = withdrawalLastDay(voucher.orderedAt)
+  if (vilniusDay(now) > lastDay) return `Sutarties atsisakymo terminas baigėsi ${formatDateLT(lastDay)}`
+  return null
+}
+
+/** Why a refund can't be marked done, or null if it can. */
+export function refundRefusal(voucher: {
+  status: string
+  refundDueAt?: string | null
+  refundedAt?: string | null
+}): string | null {
+  if (voucher.status !== 'withdrawn' || !voucher.refundDueAt) return 'Už šį kuponą grąžinti nieko nereikia.'
+  if (voucher.refundedAt) return 'Pinigai jau grąžinti.'
+  return null
+}
+
+/** What the withdrawal form sends, before any checks. */
+export interface WithdrawalInput {
+  name: string
+  number: string
+  email: string
+}
+
+export type WithdrawalErrors = Partial<Record<keyof WithdrawalInput, string>>
+
+export function validateWithdrawal(
+  input: WithdrawalInput,
+): { ok: true; value: WithdrawalInput } | { ok: false; errors: WithdrawalErrors } {
+  const value = {
+    name: tidy(input.name),
+    number: normaliseVoucherNumber(input.number) ?? '',
+    email: tidy(input.email).toLowerCase(),
+  }
+  const errors: WithdrawalErrors = {}
+  const wrongName = nameError(value.name, 'Įrašykite savo vardą.')
+  if (wrongName) errors.name = wrongName
+  if (!value.number) errors.number = 'Įrašykite kupono numerį.'
+  const wrongEmail = emailError(value.email)
+  if (wrongEmail) errors.email = wrongEmail
+  return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value }
 }

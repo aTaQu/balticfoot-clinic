@@ -17,6 +17,8 @@ import { ReviewPublishedEmail } from './templates/ReviewPublishedEmail'
 import { GiftVoucherOrderEmail } from './templates/GiftVoucherOrderEmail'
 import { GiftVoucherOrderAlertEmail } from './templates/GiftVoucherOrderAlertEmail'
 import { GiftVoucherCouponEmail } from './templates/GiftVoucherCouponEmail'
+import { GiftVoucherWithdrawalEmail } from './templates/GiftVoucherWithdrawalEmail'
+import { GiftVoucherWithdrawalAlertEmail } from './templates/GiftVoucherWithdrawalAlertEmail'
 
 const BASE = {
   patientName: 'Jonas Jonaitis',
@@ -26,7 +28,7 @@ const BASE = {
   clinicPhone: '+370 699 80980',
 }
 
-const [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11] = await Promise.all([
+const [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13] = await Promise.all([
   render(BookingReceivedEmail(BASE)),
   render(BookingConfirmedEmail(BASE)),
   render(BookingRejectedEmail({ ...BASE, rejectionReason: 'Pasirinktas laikas užimtas.' })),
@@ -39,6 +41,8 @@ const [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11] = await Promise.all([
   render(GiftVoucherOrderEmail({ number: 'PD-2099-001', amount: 60, recipientName: 'Rūta Žukauskienė', payee: 'Vardenė Pavardenė', iban: 'LT121000011101001000', reference: 'Dovanų kuponas PD-2099-001', paymentDueDate: '2099-01-12', withdrawalDate: '2099-01-19', withdrawalUrl: 'https://example.lt/dovanu-kuponai/atsisakyti', covers: 'podologijos paslaugoms', validUntil: '2099-06-30', terms: [] })),
   render(GiftVoucherOrderAlertEmail({ number: 'PD-2099-001', amount: 60, buyerName: 'Ieva', buyerEmail: 'ieva@example.lt', recipientName: 'Rūta Žukauskienė', adminUrl: 'https://example.lt/admin/collections/gift-vouchers/1' })),
   render(GiftVoucherCouponEmail({ number: 'PD-2099-001', amount: 60, buyerName: 'Ieva', recipientName: 'Rūta Žukauskienė', validUntil: '2099-06-30', clinicPhone: '+370 600 00001', bookingUrl: 'https://example.lt/rezervacija', withdrawal: { url: 'https://example.lt/dovanu-kuponai/atsisakyti', lastDay: '2099-01-19' } })),
+  render(GiftVoucherWithdrawalEmail({ number: 'PD-2099-001', amount: 60, name: 'Ieva Ievaitė', date: '2099-01-10', time: '14:05', refundDueDate: '2099-01-24', byTransfer: true, recipientName: 'Rūta Žukauskienė', throughStaff: false, clinicEmail: 'info@example.lt' })),
+  render(GiftVoucherWithdrawalAlertEmail({ number: 'PD-2099-001', amount: 60, name: 'Ieva Ievaitė', date: '2099-01-10', time: '14:05', refundDueDate: null, byTransfer: true, adminUrl: 'https://example.lt/admin/collections/gift-vouchers/1' })),
 ])
 
 const templates = [
@@ -54,6 +58,8 @@ const templates = [
   { name: 'GiftVoucherOrderEmail',      html: r9 },
   { name: 'GiftVoucherOrderAlertEmail', html: r10 },
   { name: 'GiftVoucherCouponEmail',     html: r11 },
+  { name: 'GiftVoucherWithdrawalEmail', html: r12 },
+  { name: 'GiftVoucherWithdrawalAlertEmail', html: r13 },
 ]
 
 let passed = true

@@ -6,13 +6,17 @@ import {
   isWholeEuroAmount,
   nextVoucherNumber,
   normaliseVoucherNumber,
+  onlineWithdrawalRefusal,
   parseVoucherNumber,
   payRefusal,
   redeemRefusal,
+  refundRefusal,
   salesOpen,
   storedDay,
   validateVoucherOrder,
+  validateWithdrawal,
   vilniusDay,
+  withdrawalRefusal,
 } from './giftVoucherRules'
 
 // Pure unit tests — no DB, no Payload boot. IBANs are the published example
@@ -222,5 +226,65 @@ describe('payRefusal', () => {
 
   it.each(['active', 'redeemed', 'expired', 'withdrawn'])('refuses %s, with a reason', (status) => {
     expect(payRefusal({ status, validUntil }, now)).toEqual(expect.any(String))
+  })
+})
+
+describe('withdrawing', () => {
+  const online = (over = {}) => ({ status: 'active', source: 'online', orderedAt: '2026-12-22T10:00:00Z', ...over })
+  const now = new Date('2026-12-23T10:00:00Z')
+
+  it.each(['awaiting_payment', 'active', 'redeemed'])('is open to a buyer whose coupon is %s', (status) => {
+    expect(onlineWithdrawalRefusal(online({ status }), now)).toBeNull()
+  })
+
+  it('closes at the end of day 14, Vilnius time', () => {
+    expect(onlineWithdrawalRefusal(online(), new Date('2027-01-05T21:59:59Z'))).toBeNull()
+    expect(onlineWithdrawalRefusal(online(), new Date('2027-01-05T22:00:00Z'))).toContain('2027 m. sausio 5 d.')
+  })
+
+  it('counts days, not hours, across a clock change', () => {
+    // Ordered 23:30 on 17 October; the clocks go back on the 25th.
+    const v = online({ orderedAt: '2026-10-17T20:30:00Z' })
+    expect(onlineWithdrawalRefusal(v, new Date('2026-10-31T21:59:59Z'))).toBeNull()
+    expect(onlineWithdrawalRefusal(v, new Date('2026-10-31T22:00:00Z'))).toContain('2026 m. spalio 31 d.')
+  })
+
+  it('sends the buyer of a coupon sold at the clinic to the clinic', () => {
+    expect(onlineWithdrawalRefusal(online({ source: 'staff' }), now)).toMatch(/klinik/i)
+  })
+
+  it('through staff has no deadline and no such limit', () => {
+    for (const status of ['awaiting_payment', 'active', 'redeemed']) expect(withdrawalRefusal({ status })).toBeNull()
+  })
+
+  it.each(['lapsed', 'expired', 'withdrawn'])('is refused for %s either way, with a reason', (status) => {
+    expect(withdrawalRefusal({ status })).toEqual(expect.any(String))
+    expect(onlineWithdrawalRefusal(online({ status }), now)).toEqual(expect.any(String))
+  })
+})
+
+describe('refundRefusal', () => {
+  const owed = { status: 'withdrawn', refundDueAt: storedDay('2027-01-05'), refundedAt: null }
+
+  it('allows one refund, only when money is owed', () => {
+    expect(refundRefusal(owed)).toBeNull()
+    expect(refundRefusal({ ...owed, refundedAt: '2026-12-30T10:00:00Z' })).toMatch(/jau grąžinti/)
+    expect(refundRefusal({ ...owed, refundDueAt: null })).toEqual(expect.any(String))
+    expect(refundRefusal({ ...owed, status: 'active' })).toEqual(expect.any(String))
+  })
+})
+
+describe('validateWithdrawal', () => {
+  it('tidies what the buyer typed', () => {
+    expect(validateWithdrawal({ name: '  Ieva  Ievaitė ', number: ' pd–2026–001 ', email: ' Ieva@Example.lt ' })).toEqual({
+      ok: true,
+      value: { name: 'Ieva Ievaitė', number: 'PD-2026-001', email: 'ieva@example.lt' },
+    })
+  })
+
+  it('asks for all three, and takes no links in the name', () => {
+    const empty = validateWithdrawal({ name: ' ', number: '', email: 'ieva' })
+    expect(empty).toEqual({ ok: false, errors: { name: expect.any(String), number: expect.any(String), email: expect.any(String) } })
+    expect(validateWithdrawal({ name: 'www.pigu.lt', number: 'PD-2026-001', email: 'a@b.lt' })).toMatchObject({ ok: false })
   })
 })

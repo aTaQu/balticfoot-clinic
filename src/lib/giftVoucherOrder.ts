@@ -1,11 +1,10 @@
 import type { Payload } from 'payload'
 import { SITE_URL } from './constants'
 import {
-  WITHDRAWAL_DAYS,
-  addDays,
   salesOpen,
   validateVoucherOrder,
   vilniusDay,
+  withdrawalLastDay,
   type VoucherOrderErrors,
   type VoucherOrderInput,
 } from './giftVoucherRules'
@@ -104,7 +103,7 @@ export async function placeGiftVoucherOrder(
   // Fire-and-forget: sendEmail never throws, and the screen shows the same details.
   void sendEmail('gift-voucher-order', buyerEmail, {
     ...order,
-    withdrawalDate: addDays(vilniusDay(voucher.orderedAt), WITHDRAWAL_DAYS),
+    withdrawalDate: withdrawalLastDay(voucher.orderedAt),
     withdrawalUrl: withdrawalUrl(voucher.number),
     covers: sale.covers,
     validUntil: vilniusDay(sale.validUntil),

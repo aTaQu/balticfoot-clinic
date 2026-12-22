@@ -14,6 +14,8 @@ export type EmailTemplate =
   | 'gift-voucher-order'
   | 'gift-voucher-order-alert'
   | 'gift-voucher-coupon'
+  | 'gift-voucher-withdrawal'
+  | 'gift-voucher-withdrawal-alert'
 
 export interface BookingEmailData {
   patientName: string
@@ -118,6 +120,31 @@ export interface GiftVoucherCouponEmailData {
   withdrawal: { url: string; lastDay: string } | null
 }
 
+interface GiftVoucherWithdrawalData {
+  number: string
+  amount: number
+  /** As given in the statement; may be empty when staff entered it. */
+  name: string
+  /** When it was received, Vilnius time: YYYY-MM-DD and HH:MM. */
+  date: string
+  time: string
+  /** Null when nothing had been paid. */
+  refundDueDate: string | null
+  /** Paid by bank transfer, so it goes back to the same account. */
+  byTransfer: boolean
+}
+
+export interface GiftVoucherWithdrawalEmailData extends GiftVoucherWithdrawalData {
+  recipientName: string
+  throughStaff: boolean
+  clinicEmail: string
+}
+
+export interface GiftVoucherWithdrawalAlertEmailData extends GiftVoucherWithdrawalData {
+  /** Direct link to the coupon in the admin. */
+  adminUrl: string
+}
+
 export interface EmailAttachment {
   name: string
   content: Buffer
@@ -135,3 +162,5 @@ export type EmailData =
   | GiftVoucherOrderEmailData
   | GiftVoucherOrderAlertEmailData
   | GiftVoucherCouponEmailData
+  | GiftVoucherWithdrawalEmailData
+  | GiftVoucherWithdrawalAlertEmailData
