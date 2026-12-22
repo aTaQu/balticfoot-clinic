@@ -31,7 +31,7 @@ const SEO: Record<string, { title: string; description: string; h1: string }> = 
   'medicininis-pedikiuras': {
     title: 'Medicininis pedikiūras Šiauliuose | Baltic Foot',
     description:
-      'Medicininis ir gydomasis pedikiūras Šiauliuose specializuotais aparatais. Saugi procedūra, tinkanti ir diabetikams. Kaina nuo 40 €.',
+      'Medicininis ir gydomasis pedikiūras Šiauliuose specializuotais aparatais. Saugi procedūra, tinkanti ir diabetikams. Kaina nuo 70 €.',
     h1: 'Medicininis pedikiūras Šiauliuose',
   },
   'nuospaudu-salinimas': {

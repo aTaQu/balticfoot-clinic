@@ -520,4 +520,4 @@ Closes the "Known, not fixed" item above: Šiauliai's price list was printed fro
 - **The seed writes services once.** Empty table: full catalog. Existing rows: a one-time backfill of Veneta's prices, "nuo" and notes; name, price, duration and `active` are never touched. `order` is the "done" marker and is written last, so an interrupted backfill reruns in full.
 - **`/paslaugos/[slug]` prints the DB price on both clinics.** It used to print Šiauliai's code prices and "only Veneta, by phone" on Vilnius pages with the same slug; the phone-only note is now Šiauliai-only.
 - **Migration `20261222_120000.ts`** adds only the nullable column. After a simulated deploy on the live data shape, the rendered price list was identical to the live site's.
-- **Not changed:** the SEO description of `/paslaugos/medicininis-pedikiuras` still says "Kaina nuo 40 €" in code, though the service costs 70 € / 120 €.
+- **Still in code:** the SEO description of `/paslaugos/medicininis-pedikiuras` names a price ("Kaina nuo 70 €", corrected from 40 € on 2026-12-22). It doesn't follow the admin, so it needs a code edit if Lina's price changes.
