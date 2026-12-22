@@ -11,9 +11,11 @@ import GiftVouchersPrivacySection from './GiftVouchersPrivacySection'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Privatumo politika — Baltic Foot',
-  alternates: { canonical: `${SITE_URL}/privatumo-politika` },
+export function generateMetadata(): Metadata {
+  return {
+    title: `Privatumo politika — ${resolveProfile().site.brandName}`,
+    alternates: { canonical: `${SITE_URL}/privatumo-politika` },
+  }
 }
 
 export default async function PrivatumoPage() {
@@ -21,7 +23,7 @@ export default async function PrivatumoPage() {
   const settings = await payload.findGlobal({ slug: 'clinic-settings' })
   const openDays = (settings.openDays ?? []) as string[]
   // Each section shows only where its feature is on; "Kontaktai" comes last.
-  const { reviews: showReviews, giftCards } = resolveProfile()
+  const { reviews: showReviews, giftCards, site } = resolveProfile()
   const giftVouchersNumber = showReviews ? 9 : 8
 
   return (
@@ -40,7 +42,7 @@ export default async function PrivatumoPage() {
 
               <h2>1. Duomenų valdytojas</h2>
               <p>
-                Baltic Foot podologijos kabinetai, veikiantys adresu {settings.address}.<br />
+                {site.dataController} adresu {settings.address}.<br />
                 Kontaktinis el. paštas: <a href={`mailto:${settings.email}`}>{settings.email}</a>
               </p>
 

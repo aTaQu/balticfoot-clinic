@@ -109,6 +109,12 @@ describe('resolveProfile', () => {
   // values MUST be byte-for-byte the previously hardcoded strings, or the
   // Šiauliai invariant breaks.
   describe('site identity (sender + root metadata)', () => {
+    it('each clinic names itself in the privacy policy', () => {
+      // Šiauliai's is verbatim what the page had hardcoded.
+      expect(profiles.siauliai.site.dataController).toBe('Baltic Foot podologijos kabinetai, veikiantys')
+      expect(profiles.vilnius.site.dataController).toBe('PODOTORIUM podologijos centras, veikiantis')
+    })
+
     it('siauliai reproduces the previously hardcoded identity verbatim', () => {
       const { site } = profiles.siauliai
       // sender was { name: 'Baltic Foot', email: 'info@podologija-siauliai.lt' }
