@@ -632,3 +632,18 @@ First build ticket of spec #61 (decisions on map #54, tickets #55–#60): the co
 - **What a coupon covers is `profile.giftCards.covers`**, one phrase for the terms, and later the order page and the coupon.
 - **It links ahead to G5's withdrawal page**, `/dovanu-kuponai/atsisakyti`, which returns 404 until G5 lands. Don't fill in the seller details on the live site before then.
 - **Not promised, because not decided:** how soon the coupon is sent after payment.
+
+## G3 (#64) — Ordering a gift voucher online — implemented 2026-12-22
+
+`/dovanu-kuponai`, `POST /api/gift-vouchers`, the menu item, the payment email and the owner alert. Built to spec #61; these are implementation choices.
+
+- **One answer to "are sales open?"** The menu, sitemap, page and route all ask `loadGiftVoucherOffer` (settings plus the pure `salesOpen` rule), so they open and close together. Šiauliai's menu never makes the query.
+- **The payee and IBAN are not on the page before an order.** They arrive with the order's answer and in the email.
+- **The payment deadline is set in the create hook**, beside the number and the first status, so an online order can't exist without one.
+- **A dropped honeypot order answers 201 with no order in it.** Unlike a review, a fake success would leave a real person (a browser extension can fill hidden fields) waiting for a coupon, so the form then asks them to write to the clinic.
+- **Names are refused if they contain a link or run past 100 characters.** The email goes to an address nobody has verified, so the form must not carry someone else's message. The recipient needs a first and last name.
+- **The form's email rule is Payload's own pattern**, so an address the register would refuse is a field error, not a server error.
+- **The confirmation says the email is being sent, not that it arrived**: `sendEmail` only logs failures. The screen carries the same payment details.
+- **The email subject carries the coupon number.** That was the only change `sendEmail` needed; attachments and a success result come with the coupon email (G4).
+- **The compact menu starts at 1040 px while the item shows** (860 px otherwise): five items don't fit below that.
+- **The order email links to G5's withdrawal page**, so the G2 note stands: no payment or seller details on the live site before G5 lands.

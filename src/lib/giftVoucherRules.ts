@@ -1,10 +1,12 @@
 /**
  * Gift voucher rules (Dovanų kuponai) — spec #61, ticket G1 (#62).
  *
- * Pure and dependency-free, so the collection, the coupon service (the
- * authority) and the admin buttons (which only hide what the server would
- * refuse) apply exactly the same rules.
+ * Pure, so the collection, the coupon service (the authority), the order form
+ * and the admin buttons (which only hide what the server would refuse) apply
+ * exactly the same rules.
  */
+
+import { containsLink } from './reviewRules'
 
 export const GIFT_VOUCHER_STATUSES = [
   { value: 'awaiting_payment', label: 'Laukia apmokėjimo' },
@@ -37,6 +39,10 @@ export function isOnlineAmount(value: unknown): value is number {
   return isWholeEuroAmount(value) && value >= ONLINE_AMOUNT_MIN && value <= ONLINE_AMOUNT_MAX
 }
 
+export function formatEuros(amount: number): string {
+  return `${amount}\u00a0€`
+}
+
 // --- Deadlines, in days from the order (#56, #60) ---------------------------
 
 /** What the buyer is told to pay within. */
@@ -47,8 +53,12 @@ export const LAPSE_DAYS = 14
 export const WITHDRAWAL_DAYS = 14
 export const REFUND_DAYS = 14
 
+/** Sales stop when the valid-until date is closer than this (#59). */
+export const MIN_DAYS_TO_USE = 30
+
 // --- Pages ------------------------------------------------------------------
 
+export const VOUCHER_ORDER_PATH = '/dovanu-kuponai'
 export const VOUCHER_TERMS_PATH = '/dovanu-kuponai/taisykles'
 export const VOUCHER_WITHDRAWAL_PATH = '/dovanu-kuponai/atsisakyti'
 
@@ -134,6 +144,100 @@ export function vilniusDay(value: string | Date): string {
  */
 export function storedDay(day: string): string {
   return `${day}T12:00:00.000Z`
+}
+
+/** `days` calendar days after a YYYY-MM-DD day. */
+export function addDays(day: string, days: number): string {
+  const date = new Date(storedDay(day))
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+// --- Selling online ---------------------------------------------------------
+
+export interface VoucherSaleSettings {
+  payee?: string | null
+  iban?: string | null
+  sellerIdentity?: string | null
+  validUntil?: string | null
+}
+
+/**
+ * Whether the clinic can take an order now: it can say whom to pay and who is
+ * selling, and the coupon would be usable for at least 30 more days.
+ */
+export function salesOpen<T extends VoucherSaleSettings>(
+  settings: T | null | undefined,
+  now: Date = new Date(),
+): settings is T & { payee: string; iban: string; sellerIdentity: string; validUntil: string } {
+  if (!settings?.payee?.trim() || !settings.iban?.trim() || !settings.sellerIdentity?.trim()) return false
+  if (!settings.validUntil) return false
+  return vilniusDay(settings.validUntil) >= addDays(vilniusDay(now), MIN_DAYS_TO_USE)
+}
+
+/** What the order form sends, before any checks. */
+export interface VoucherOrderInput {
+  /** A number, or what the buyer typed under *kita suma*. */
+  amount: unknown
+  buyerName: string
+  buyerEmail: string
+  recipientName: string
+  acceptTerms: unknown
+}
+
+export type VoucherOrderErrors = Partial<Record<keyof VoucherOrderInput, string>>
+
+export interface ValidVoucherOrder {
+  amount: number
+  buyerName: string
+  buyerEmail: string
+  recipientName: string
+}
+
+const NAME_MAX = 100
+
+/** The same pattern Payload's email field enforces, so the form refuses what the register would. */
+const EMAIL =
+  /^(?!.*\.\.)[\w!#$%&'*+/=?^`{|}~-](?:[\w!#$%&'*+/=?^`{|}~.-]*[\w!#$%&'*+/=?^`{|}~-])?@[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)*\.[a-z]{2,}$/i
+
+/** "75", " 75 € " and 75 → 75; anything else that isn't a plain whole number → NaN. */
+export function parseAmount(value: unknown): number {
+  if (typeof value === 'number') return value
+  const digits = typeof value === 'string' ? /^\s*(\d+)\s*€?\s*$/.exec(value) : null
+  return digits ? Number(digits[1]) : NaN
+}
+
+/** Names go into emails sent to an address nobody has verified, so no links and no essays. */
+function nameError(name: string, missing: string): string | undefined {
+  if (!name) return missing
+  if ([...name].length > NAME_MAX) return `Ne daugiau kaip ${NAME_MAX} simbolių.`
+  if (containsLink(name)) return 'Čia negali būti nuorodų ar interneto adresų.'
+}
+
+export function validateVoucherOrder(
+  input: VoucherOrderInput,
+): { ok: true; value: ValidVoucherOrder } | { ok: false; errors: VoucherOrderErrors } {
+  const tidy = (v: unknown) => (typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '')
+  const amount = parseAmount(input.amount)
+  const buyerName = tidy(input.buyerName)
+  const buyerEmail = tidy(input.buyerEmail).toLowerCase()
+  const recipientName = tidy(input.recipientName)
+
+  const errors: VoucherOrderErrors = {}
+  if (!isOnlineAmount(amount)) {
+    errors.amount = `Įrašykite sumą sveikais eurais, nuo ${ONLINE_AMOUNT_MIN} iki ${ONLINE_AMOUNT_MAX} €.`
+  }
+  const buyerNameError = nameError(buyerName, 'Įrašykite savo vardą.')
+  if (buyerNameError) errors.buyerName = buyerNameError
+  if (!buyerEmail) errors.buyerEmail = 'Įrašykite el. pašto adresą.'
+  else if (buyerEmail.length > 254 || !EMAIL.test(buyerEmail)) errors.buyerEmail = 'Neteisingas el. pašto adresas.'
+  const recipientError = nameError(recipientName, 'Įrašykite gavėjo vardą ir pavardę.')
+  if (recipientError) errors.recipientName = recipientError
+  else if (!recipientName.includes(' ')) errors.recipientName = 'Įrašykite ir vardą, ir pavardę.'
+  if (input.acceptTerms !== true) errors.acceptTerms = 'Kad galėtumėte užsakyti, susipažinkite su taisyklėmis.'
+
+  if (Object.keys(errors).length > 0) return { ok: false, errors }
+  return { ok: true, value: { amount, buyerName, buyerEmail, recipientName } }
 }
 
 // --- Using a coupon ---------------------------------------------------------

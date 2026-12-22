@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
+  addDays,
   formatIban,
   isValidIban,
   isWholeEuroAmount,
@@ -7,7 +8,9 @@ import {
   normaliseVoucherNumber,
   parseVoucherNumber,
   redeemRefusal,
+  salesOpen,
   storedDay,
+  validateVoucherOrder,
   vilniusDay,
 } from './giftVoucherRules'
 
@@ -113,5 +116,94 @@ describe('redeemRefusal', () => {
     ['withdrawn', /atsisak/i],
   ])('refuses %s with its own reason', (status, reason) => {
     expect(redeemRefusal({ status, validUntil }, now)).toMatch(reason)
+  })
+})
+
+describe('addDays', () => {
+  it('counts calendar days across months, years and clock changes', () => {
+    expect(addDays('2026-12-28', 7)).toBe('2027-01-04')
+    expect(addDays('2027-03-27', 1)).toBe('2027-03-28')
+    expect(addDays('2027-03-28', 1)).toBe('2027-03-29')
+    expect(addDays('2026-10-25', 14)).toBe('2026-11-08')
+  })
+})
+
+describe('salesOpen', () => {
+  const settings = {
+    payee: 'Vardenė Pavardenė',
+    iban: 'LT121000011101001000',
+    sellerIdentity: 'Vardenė Pavardenė, pažyma Nr. 000000',
+    validUntil: storedDay('2027-06-30'),
+  }
+  const now = new Date('2026-12-22T10:00:00Z')
+
+  it('is open once the payment and seller details and the date are set', () => {
+    expect(salesOpen(settings, now)).toBe(true)
+  })
+
+  it.each(['payee', 'iban', 'sellerIdentity', 'validUntil'] as const)('is closed without %s', (field) => {
+    expect(salesOpen({ ...settings, [field]: null }, now)).toBe(false)
+    if (field !== 'validUntil') expect(salesOpen({ ...settings, [field]: '  ' }, now)).toBe(false)
+  })
+
+  it('is closed with no settings at all', () => {
+    expect(salesOpen(null, now)).toBe(false)
+  })
+
+  it('stops when fewer than 30 days are left, by the day in Vilnius', () => {
+    expect(salesOpen(settings, new Date('2027-05-31T20:59:00Z'))).toBe(true) // 31 May, 23:59
+    expect(salesOpen(settings, new Date('2027-05-31T21:00:00Z'))).toBe(false) // 1 June, 00:00
+  })
+})
+
+describe('validateVoucherOrder', () => {
+  const input = {
+    amount: 60 as unknown,
+    buyerName: ' Ieva ',
+    buyerEmail: ' Ieva@Example.LT ',
+    recipientName: 'Rūta   Žukauskienė',
+    acceptTerms: true,
+  }
+  const errorsFor = (change: object) => {
+    const r = validateVoucherOrder({ ...input, ...change })
+    return r.ok ? [] : Object.keys(r.errors)
+  }
+
+  it('tidies what the buyer typed', () => {
+    expect(validateVoucherOrder(input)).toEqual({
+      ok: true,
+      value: { amount: 60, buyerName: 'Ieva', buyerEmail: 'ieva@example.lt', recipientName: 'Rūta Žukauskienė' },
+    })
+  })
+
+  it('takes whole euros from 20 to 500, typed or chosen', () => {
+    for (const amount of [20, 500, '75', ' 75 € ']) expect(errorsFor({ amount }), String(amount)).toEqual([])
+    for (const amount of [19, 501, 40.5, '40,50', '40.5', '', 'abc', null, undefined, NaN, '1e2', '-40']) {
+      expect(errorsFor({ amount }), String(amount)).toEqual(['amount'])
+    }
+  })
+
+  it('needs every field and the terms', () => {
+    expect(errorsFor({ buyerName: ' ', buyerEmail: '', recipientName: '', acceptTerms: false })).toEqual([
+      'buyerName', 'buyerEmail', 'recipientName', 'acceptTerms',
+    ])
+    expect(errorsFor({ acceptTerms: 'true' })).toEqual(['acceptTerms'])
+  })
+
+  it('refuses an email address the register would refuse', () => {
+    for (const buyerEmail of ['ieva', 'ieva@example', 'ieva@example..lt', 'i eva@example.lt', 'žana@example.lt']) {
+      expect(errorsFor({ buyerEmail }), buyerEmail).toEqual(['buyerEmail'])
+    }
+  })
+
+  it('asks for the full name of the recipient', () => {
+    expect(errorsFor({ recipientName: 'Rūta' })).toEqual(['recipientName'])
+  })
+
+  it('refuses links and overlong names, which would end up in emails', () => {
+    for (const name of ['Laimėjote www.example.com', 'Žr https://example.com', 'a'.repeat(60) + ' ' + 'b'.repeat(60)]) {
+      expect(errorsFor({ buyerName: name })).toEqual(['buyerName'])
+      expect(errorsFor({ recipientName: name })).toEqual(['recipientName'])
+    }
   })
 })

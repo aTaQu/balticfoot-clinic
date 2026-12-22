@@ -1,3 +1,5 @@
+import type { TermsSection } from '../giftVoucherTerms'
+
 export type EmailTemplate =
   | 'booking-received'
   | 'booking-confirmed'
@@ -9,6 +11,8 @@ export type EmailTemplate =
   | 'contact-enquiry-alert'
   | 'new-review-alert'
   | 'review-published'
+  | 'gift-voucher-order'
+  | 'gift-voucher-order-alert'
 
 export interface BookingEmailData {
   patientName: string
@@ -72,6 +76,35 @@ export interface ReviewPublishedEmailData {
   clinicEmail: string
 }
 
+/** Dates are calendar days, YYYY-MM-DD. */
+export interface GiftVoucherOrderEmailData {
+  number: string
+  amount: number
+  recipientName: string
+  payee: string
+  iban: string
+  /** What the buyer writes as the purpose of the transfer. */
+  reference: string
+  paymentDueDate: string
+  /** The last day the buyer can withdraw. */
+  withdrawalDate: string
+  withdrawalUrl: string
+  covers: string
+  validUntil: string
+  /** The full terms and model withdrawal form: the buyer's copy to keep. */
+  terms: TermsSection[]
+}
+
+export interface GiftVoucherOrderAlertEmailData {
+  number: string
+  amount: number
+  buyerName: string
+  buyerEmail: string
+  recipientName: string
+  /** Direct link to the coupon in the admin. */
+  adminUrl: string
+}
+
 export type EmailData =
   | BookingEmailData
   | BookingRejectedEmailData
@@ -81,3 +114,5 @@ export type EmailData =
   | ContactEnquiryAlertEmailData
   | NewReviewAlertEmailData
   | ReviewPublishedEmailData
+  | GiftVoucherOrderEmailData
+  | GiftVoucherOrderAlertEmailData

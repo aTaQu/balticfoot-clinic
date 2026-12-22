@@ -1,5 +1,5 @@
 import { render } from '@react-email/render'
-import type { EmailTemplate, EmailData, BookingEmailData, BookingRejectedEmailData, BookingCancelledEmailData, NewBookingAlertEmailData, BookingCancelledAlertEmailData, ContactEnquiryAlertEmailData, NewReviewAlertEmailData, ReviewPublishedEmailData } from './types'
+import type { EmailTemplate, EmailData, BookingEmailData, BookingRejectedEmailData, BookingCancelledEmailData, NewBookingAlertEmailData, BookingCancelledAlertEmailData, ContactEnquiryAlertEmailData, NewReviewAlertEmailData, ReviewPublishedEmailData, GiftVoucherOrderEmailData, GiftVoucherOrderAlertEmailData } from './types'
 import { BookingReceivedEmail } from './templates/BookingReceivedEmail'
 import { BookingConfirmedEmail } from './templates/BookingConfirmedEmail'
 import { BookingRejectedEmail } from './templates/BookingRejectedEmail'
@@ -10,9 +10,12 @@ import { BookingCancelledAlertEmail } from './templates/BookingCancelledAlertEma
 import { ContactEnquiryAlertEmail } from './templates/ContactEnquiryAlertEmail'
 import { NewReviewAlertEmail } from './templates/NewReviewAlertEmail'
 import { ReviewPublishedEmail } from './templates/ReviewPublishedEmail'
+import { GiftVoucherOrderEmail } from './templates/GiftVoucherOrderEmail'
+import { GiftVoucherOrderAlertEmail } from './templates/GiftVoucherOrderAlertEmail'
 import { resolveProfile } from '../profile'
 
-const subjects = (brand: string): Record<EmailTemplate, string> => ({
+/** `number`: the gift voucher the message is about, undefined for every other template. */
+const subjects = (brand: string, number?: string): Record<EmailTemplate, string> => ({
   'booking-received':         `Vizito užklausa gauta — ${brand}`,
   'booking-confirmed':        `Vizitas patvirtintas — ${brand}`,
   'booking-rejected':         `Dėl jūsų vizito užklausos — ${brand}`,
@@ -23,6 +26,8 @@ const subjects = (brand: string): Record<EmailTemplate, string> => ({
   'contact-enquiry-alert':    `Nauja žinutė — ${brand} kontaktų forma`,
   'new-review-alert':         `Naujas atsiliepimas — ${brand}`,
   'review-published':         `Jūsų atsiliepimas paskelbtas — ${brand}`,
+  'gift-voucher-order':       `Dovanų kupono užsakymas ${number}`,
+  'gift-voucher-order-alert': `Naujas dovanų kupono užsakymas ${number}`,
 })
 
 // Each template function is typed to its own data shape; callers pass the correct
@@ -38,6 +43,8 @@ const TEMPLATES: Record<EmailTemplate, (data: EmailData) => React.ReactElement> 
   'contact-enquiry-alert':   (d) => ContactEnquiryAlertEmail(d as ContactEnquiryAlertEmailData),
   'new-review-alert':        (d) => NewReviewAlertEmail(d as NewReviewAlertEmailData),
   'review-published':        (d) => ReviewPublishedEmail(d as ReviewPublishedEmailData),
+  'gift-voucher-order':       (d) => GiftVoucherOrderEmail(d as GiftVoucherOrderEmailData),
+  'gift-voucher-order-alert': (d) => GiftVoucherOrderAlertEmail(d as GiftVoucherOrderAlertEmailData),
 }
 
 export async function sendEmail(
@@ -60,7 +67,7 @@ export async function sendEmail(
       body: JSON.stringify({
         sender: { name: site.clinicName, email: site.senderEmail },
         to: [{ email: to }],
-        subject: subjects(site.brandName)[template],
+        subject: subjects(site.brandName, 'number' in data ? data.number : undefined)[template],
         htmlContent: html,
       }),
     })

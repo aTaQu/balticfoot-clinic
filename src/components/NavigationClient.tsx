@@ -9,9 +9,11 @@ interface NavigationClientProps {
   /** Text wordmark replacing the Baltic Foot logo (profile `site.wordmark`).
    *  Unset → the Baltic Foot logo image, as before. */
   wordmark?: { name: string; tagline: string }
+  /** Show „Dovanų kuponai“ (G3 #64): only while the order page is up. */
+  giftVouchers?: boolean
 }
 
-export default function NavigationClient({ wordmark }: NavigationClientProps) {
+export default function NavigationClient({ wordmark, giftVouchers = false }: NavigationClientProps) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -31,7 +33,7 @@ export default function NavigationClient({ wordmark }: NavigationClientProps) {
   return (
     <>
       <nav
-        className={`${styles.nav} ${scrolled ? styles.scrolled : ''}`}
+        className={`${styles.nav} ${scrolled ? styles.scrolled : ''}${giftVouchers ? ` ${styles.fiveItems}` : ''}`}
         id="nav"
         aria-label="Pagrindinis meniu"
       >
@@ -58,6 +60,7 @@ export default function NavigationClient({ wordmark }: NavigationClientProps) {
             <ul className={styles.navLinks} role="list">
               <li><Link href="/#paslaugos">Paslaugos</Link></li>
               <li><Link href="/#apie">Apie mus</Link></li>
+              {giftVouchers && <li><Link href="/dovanu-kuponai">Dovanų kuponai</Link></li>}
               <li><Link href="/blog">Blogas</Link></li>
               <li><Link href="/#kontaktai">Kontaktai</Link></li>
             </ul>
@@ -90,6 +93,7 @@ export default function NavigationClient({ wordmark }: NavigationClientProps) {
       >
         <Link href="/#paslaugos" onClick={closeMenu}>Paslaugos</Link>
         <Link href="/#apie" onClick={closeMenu}>Apie mus</Link>
+        {giftVouchers && <Link href="/dovanu-kuponai" onClick={closeMenu}>Dovanų kuponai</Link>}
         <Link href="/blog" onClick={closeMenu}>Blogas</Link>
         <Link href="/#kontaktai" onClick={closeMenu}>Kontaktai</Link>
         <Link href="/rezervacija/" className={`btn btn-primary ${styles.navMobileCta}`} onClick={closeMenu}>

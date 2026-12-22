@@ -149,3 +149,10 @@
   .navCta { display: none; }
   .hamburger { display: flex; }
 }
+
+/* „Dovanų kuponai“ makes five items, which stop fitting sooner. */
+@media (max-width: 1040px) {
+  .fiveItems .navLinks,
+  .fiveItems .navCta { display: none; }
+  .fiveItems .hamburger { display: flex; }
+}
