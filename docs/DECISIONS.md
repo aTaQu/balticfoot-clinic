@@ -620,3 +620,15 @@ First build ticket of spec #61 (decisions on map #54, tickets #55–#60): the co
 - **A second test run, `npm run test:vilnius`.** The clinic profile is fixed when the config loads, so one vitest process can only be one clinic; until now Vilnius behaviour could only be tested through pure functions. Files named `*.vilnius-db.test.ts` run as Vilnius against their own database (`podologija_vilnius_test`, or `VILNIUS_TEST_DATABASE_URI`) and are excluded from the default Šiauliai run. **Both runs are needed for full coverage.**
 - **Migration `20261222_130000.ts`** covers the whole feature's columns (refunds and withdrawals included), so later tickets need none. Checked on scratch databases: the gift voucher tables, columns, keys and indexes match the Payload push exactly, and up, down and up again gives the same schema. Named 130000 because the Šiauliai prices change, in progress at the same time, uses 120000.
 - **The import map entry for `GiftVoucherActions` was added by hand**, as for `ClientPicker`: regenerating under the default Šiauliai profile drops it.
+
+## G2 (#63) — Gift voucher terms (Dovanų kuponų taisyklės) — implemented 2026-12-22
+
+`/dovanu-kuponai/taisykles`, Vilnius only. Built to spec #61; these are implementation choices. ⚠️ The Lithuanian text is a draft until the client has reviewed it (launch checklist #69).
+
+- **The text is data, rendered by one component.** `giftVoucherTerms(values)` returns sections, and `GiftVoucherTerms` renders them for the page or, with inline styles, for an email. G3 puts the same thing in the order email. A test renders both and compares text and links, so the terms a buyer read and the terms they were sent can't differ. Links are absolute, so they work in both.
+- **The withdrawal section and model form use the official Lithuanian wording** of Directive 2011/83/EU, Annex I (from the EU Publications Office), filled in for a service contract. Keep that wording when editing: giving the completed official text counts as giving the withdrawal information.
+- **One official sentence is left out on purpose:** the one saying a buyer who asked for the service to start early pays for the part already provided. We never ask for that request, and #60 decided on a full refund even for a used coupon.
+- **The page is up when the flag is on and the seller details are filled in**, whatever the valid-until date, because coupons already sold need the terms after sales stop. Otherwise it is a 404.
+- **What a coupon covers is `profile.giftCards.covers`**, one phrase for the terms, and later the order page and the coupon.
+- **It links ahead to G5's withdrawal page**, `/dovanu-kuponai/atsisakyti`, which returns 404 until G5 lands. Don't fill in the seller details on the live site before then.
+- **Not promised, because not decided:** how soon the coupon is sent after payment.

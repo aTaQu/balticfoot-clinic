@@ -55,6 +55,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/atsiliepimai` | `src/app/(app)/atsiliepimai/page.tsx` (+ colocated `ReviewsDisclosure.tsx`, `page.module.css`) | Dynamic (`force-dynamic`); published reviews per active Specialistas, 10/page, `?<firstname>=N` paging per Specialistas, anchors `#kaip-tvarkome` + `#specialistas-<id>`; indexable, in sitemap + footer; 404 unless `profile.reviews` |
 | `/atsiliepimai/rasyti` | `src/app/(app)/atsiliepimai/rasyti/page.tsx` (+ colocated `ReviewForm.tsx`) | Dynamic; review form, `?specialistas=<practitioner id>` preselects; 404 unless `profile.reviews` |
 | `/atsiliepimai/atsaukti-sutikima` | `src/app/(app)/atsiliepimai/atsaukti-sutikima/page.tsx` (+ colocated `WithdrawConsent.tsx`) | Dynamic, `noindex`, `no-referrer`; Sutikimo atšaukimas page linked from the receipt email. Token is in the URL **fragment** (`#<token>`), read client-side; opening the page erases nothing — only the confirm button POSTs to `/api/reviews/withdraw`; 404 unless `profile.reviews` |
+| `/dovanu-kuponai/taisykles` | `src/app/(app)/dovanu-kuponai/taisykles/page.tsx` | Dynamic; gift voucher terms; 404 unless `profile.giftCards` and `giftVouchers.sellerIdentity` are set |
 | `/admin/[[...segments]]` | `src/app/(payload)/admin/[[...segments]]/page.tsx` | Payload admin UI |
 | `/api/availability` | `src/app/(app)/api/availability/route.ts` | `force-dynamic`, GET only |
 | `/api/availability/dates` | `src/app/(app)/api/availability/dates/route.ts` | `force-dynamic`, GET only, `?service=&from=&days=` → dates with a free slot |
@@ -125,6 +126,7 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 | `BookingActions` | Payload admin `AfterFields` — confirm/reject/cancel buttons | rendered via `admin.components.edit.AfterFields` in `Bookings` collection |
 | `ReviewActions` | Payload admin — Pašalinti (required ground select + optional note; the *Autoriaus atšaukimas* ground erases at once, with a confirm and no note) / Grąžinti (only within 30 days) / on a `removed` review, "Ištrinti dabar (autoriaus atšaukimas)"; hidden for non-admins and on reviews about the user's own Specialistas | `ui` field `reviewActions` in `Reviews` collection |
 | `GiftVoucherActions` | Payload admin — „Panaudoti“ on a gift voucher, or why it can’t be used (`ui` field on `gift-vouchers`) | none (Payload hooks) |
+| `GiftVoucherTerms` | Gift voucher terms, on the page or in an email (`variant="email"` adds inline styles) | `terms: TermsSection[]`, `variant?` |
 | `WeekSchedule` | Payload admin `AfterDashboard` — 7-day widget: open windows (blue) + confirmed bookings (green); empty days show **Uždaryta** | registered via `admin.components.afterDashboard` in `payload.config.ts` |
 | `ScrollRevealInit` | Mounts scroll-reveal animations | none |
 
@@ -212,6 +214,7 @@ Validates → re-checks availability (409 if the slot is taken or has started) �
 - `src/lib/giftVoucherRules.ts` (pure, shared with the admin) — statuses, `nextVoucherNumber`, `parseVoucherNumber`, `isOnlineAmount` (20–500), `isValidIban`/`formatIban`, `vilniusDay`/`storedDay`, `redeemRefusal` (LT reason or null)
 - `src/lib/giftVoucherCreate.ts` — `prepareNewVoucher(data, req)`, the create hook: origin, first status, valid-until date, number (under an advisory lock)
 - `src/lib/giftVouchers.ts` — the only code that changes a status: `redeemGiftVoucher(payload, id, userId)` → `{ voucher } | { error, status }`
+- `src/lib/giftVoucherTerms.ts` — `giftVoucherTerms(values)`: the one source of the terms text (page and order email); `loadGiftVoucherTerms(payload)` → sections filled from the settings, or null where they must not be shown
 
 ### `src/lib/reviewRules.ts` (pure — shared by the review form and `submitReview`)
 ```ts
