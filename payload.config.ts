@@ -69,10 +69,9 @@ const configPromise = buildConfig({
       // S3_BUCKET). With no bucket configured — the devcontainer, tests, the
       // scratch-DB seed boot — the plugin is disabled so media falls back to
       // Payload's local-disk upload handler (otherwise the plugin disables local
-      // storage and any media write fails). Schema-neutral: the media table's
-      // columns come from `upload: true`, not this plugin, so toggling `enabled`
-      // changes nothing in the DB and the Šiauliai prod deploy (S3_BUCKET set) is
-      // byte-for-byte unchanged.
+      // storage and any media write fails). Not schema-neutral since Payload
+      // 3.90: when enabled, the plugin adds `media._objectKey`, so check schema
+      // changes with S3_BUCKET set as well (migration 20261222_180000).
       enabled: Boolean(process.env.S3_BUCKET),
       collections: {
         media: true,

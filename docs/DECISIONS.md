@@ -530,3 +530,14 @@ The Vilnius client reported Šiauliai text on `/blog`. The same leftovers were i
 - **Šiauliai output is unchanged:** all ten emails rendered byte-for-byte the same as on `main`. `email.test.ts` checks that no Vilnius email contains "Baltic Foot" or "Šiauli", and the reverse for Šiauliai.
 - **"Blogas" is in the menu on both clinics** (David). A fourth item no longer fits below about 810 px, so the compact menu now starts at 860 px instead of 700 px. The open menu used to cover its own close button on both sites; it now sits under the nav bar.
 - **Still Šiauliai copy on Vilnius:** `/paslaugos/[slug]` and the privacy policy. They need new text, not a brand swap.
+
+## Payload 3.97.0 and Next 16.4.6 — decided and implemented 2026-12-22
+
+Upgraded every Payload package from 3.81.0 to 3.97.0, Next from 16.2.2 to 16.4.6 and React from 19.2.4 to 19.2.9.
+
+- **Latest 3.x over the smallest jump (David's call).** Payload fixed security issues in several releases between 3.88 and 3.97, and 3.97.0 is the only 3.x release without a known open advisory. Stopping at 3.88 or 3.90 would have meant another upgrade soon. Accepted costs: 16 minor releases at once, a newer Lexical editor, and a release only six days old.
+- **Next 16.4.6, not 16.5.x.** Payload 3.97 needs Next 16.4.5 or later, and 16.4.6 is the version Payload itself moved to. React stays on 19.2 to keep the change small. `package.json` uses caret ranges, so the lockfile is what holds both back.
+- **Migration `20261222_180000.ts` adds two nullable columns**, the same on both clinics: `users.reset_password_requested_at` and `media._objectkey`. Hand-written, because `migrate:create` is still broken.
+- **Compare push schemas with `S3_BUCKET` set.** The S3 plugin now adds `media._objectKey`, but only when it is enabled, so a dev push without a bucket doesn't show the column that production needs. The plugin's `alwaysInsertFields` option would give every environment one schema, but it also adds a `prefix` field to live uploads, so it was left off.
+- **Node: 22.23.5+ or 24.22.3+.** The Dockerfile's `node:24-alpine` already meets it. A devcontainer built earlier may have an older Node 24; rebuild it, then run `npm install`.
+- **Existing passwords keep working.** Payload now hashes with more iterations and re-hashes an old password on the next login. Changing a password signs out that user's other sessions.
