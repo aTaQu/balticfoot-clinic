@@ -541,3 +541,15 @@ Upgraded every Payload package from 3.81.0 to 3.97.0, Next from 16.2.2 to 16.4.6
 - **Compare push schemas with `S3_BUCKET` set.** The S3 plugin now adds `media._objectKey`, but only when it is enabled, so a dev push without a bucket doesn't show the column that production needs. The plugin's `alwaysInsertFields` option would give every environment one schema, but it also adds a `prefix` field to live uploads, so it was left off.
 - **Node: 22.23.5+ or 24.22.3+.** The Dockerfile's `node:24-alpine` already meets it. A devcontainer built earlier may have an older Node 24; rebuild it, then run `npm install`.
 - **Existing passwords keep working.** Payload now hashes with more iterations and re-hashes an old password on the next login. Changing a password signs out that user's other sessions.
+
+## Production dependency audit after the Payload 3.97 upgrade — implemented 2026-12-22
+
+`npm audit --omit=dev` went from 21 findings to 0. Payload, Next and React versions are unchanged.
+
+- **sharp 0.34.5 → 0.35.6.** Next 16.4.6 already requires `^0.35.5`, so there were two sharp versions installed; now there is one. Payload declares no sharp range (the app would pass it in), and the sharp calls it makes all still exist in 0.35. sharp 0.35 has no install script: a platform without a prebuilt binary now fails when sharp loads, not at `npm install`.
+- **Most other packages were updated within their allowed ranges**, in the lockfile only (`npm audit fix`, never `--force`).
+- **Three `overrides` in `package.json`**, for packages whose parent pins an old version. Each is limited to that parent:
+  - `happy-dom` 21 under `@lexical/headless`. Only its `/dom` entry uses happy-dom, and Payload doesn't import that. Newer Lexical versions ask for 21 themselves.
+  - `esbuild` 0.25 under `@esbuild-kit/core-utils`, an abandoned package that drizzle-kit lists but doesn't load. It is the version drizzle-kit already uses.
+  - `dompurify` 3.5 under `monaco-editor`. The admin loads Monaco from a CDN, so the npm copy only provides types. Without the override, `npm audit fix` downgrades Monaco to 0.53.
+- **On the next Payload upgrade, remove the overrides and run the audit again.** Keep only the ones still needed. npm doesn't apply a new override to a package already nested in the lockfile; delete that lockfile entry first.
