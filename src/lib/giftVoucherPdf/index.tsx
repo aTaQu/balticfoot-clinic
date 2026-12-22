@@ -124,7 +124,11 @@ export async function renderGiftVoucherPdf(d: GiftVoucherPdfData): Promise<Buffe
           <Text style={s.how}>
             {`Užsiregistruokite telefonu arba svetainėje ${site}/rezervacija, o atvykę parodykite šį kuponą, atspausdintą arba telefone. Visa suma panaudojama iš karto, likutis negrąžinamas.`}
           </Text>
-          {d.sellerIdentity ? <Text style={s.seller}>{`Pardavėjas: ${d.sellerIdentity}`}</Text> : null}
+          <View style={s.seller}>
+            {d.sellerIdentity ? <Text>{`Pardavėjas: ${d.sellerIdentity}`}</Text> : null}
+            {/* The recipient never sees the order page, so the coupon has to say it (GDPR Art. 14). */}
+            <Text>{`Gavėjo vardą nurodė pirkėjas. Kaip tvarkome duomenis: ${site}/privatumo-politika`}</Text>
+          </View>
         </View>
       </Page>
     </Document>,

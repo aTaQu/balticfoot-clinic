@@ -170,7 +170,7 @@ export function giftVoucherTerms(v: GiftVoucherTermsValues): TermsSection[] {
       blocks: [
         p(
           'Pirkėjo ir gavėjo duomenis naudojame tik kuponui parduoti, išsiųsti ir panaudoti. Plačiau – ',
-          { text: 'privatumo politikoje', href: `${v.siteUrl}/privatumo-politika` },
+          { text: 'privatumo politikoje', href: `${v.siteUrl}/privatumo-politika#dovanu-kuponai` },
           '.',
         ),
       ],

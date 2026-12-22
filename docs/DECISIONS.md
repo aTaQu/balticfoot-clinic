@@ -688,3 +688,10 @@ First build ticket of spec #61 (decisions on map #54, tickets #55–#60): the co
 - **A day has to be over, in Vilnius time**, before a deadline counts as passed.
 - **A lapsed order can no longer be marked paid once its names are gone.** Until then a late transfer still brings it back. After six months there is no recipient to print, so staff are told to create a new coupon or return the money.
 - **Šiauliai's cron answer is unchanged**: the `giftVouchers` counts appear only where the register exists.
+
+## G7 (#68) — Privacy policy section for gift vouchers — implemented 2026-12-22
+
+- **The section takes its periods from the constants the clean-up uses**, so the policy and the site can't disagree.
+- **It names the seller as responsible for this data** when the settings do: the coupons are sold by a person, not by the clinic brand in section 1.
+- **The coupon PDF now carries a privacy line**, as #55 decided. G4 had left it out. The recipient never sees the order page, so it is the only place they can be told.
+- **The six-month period covers the site's records only.** Order and alert emails stay in the clinic's mailbox until someone deletes them.
