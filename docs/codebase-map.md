@@ -57,12 +57,14 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/atsiliepimai/atsaukti-sutikima` | `src/app/(app)/atsiliepimai/atsaukti-sutikima/page.tsx` (+ colocated `WithdrawConsent.tsx`) | Dynamic, `noindex`, `no-referrer`; Sutikimo atšaukimas page linked from the receipt email. Token is in the URL **fragment** (`#<token>`), read client-side; opening the page erases nothing — only the confirm button POSTs to `/api/reviews/withdraw`; 404 unless `profile.reviews` |
 | `/dovanu-kuponai` | `src/app/(app)/dovanu-kuponai/page.tsx` (+ colocated `OrderForm.tsx`) | Dynamic, indexable; order form and payment confirmation; 404 unless `loadGiftVoucherOffer` finds sales open |
 | `/dovanu-kuponai/taisykles` | `src/app/(app)/dovanu-kuponai/taisykles/page.tsx` | Dynamic; gift voucher terms; 404 unless `profile.giftCards` and `giftVouchers.sellerIdentity` are set |
+| `/dovanu-kuponai/atsisakyti` | `src/app/(app)/dovanu-kuponai/atsisakyti/page.tsx` (+ colocated `WithdrawalForm.tsx`) | Dynamic, `noindex`; two-step withdrawal, `?numeris=` fills in the number; 404 where the terms are |
 | `/admin/[[...segments]]` | `src/app/(payload)/admin/[[...segments]]/page.tsx` | Payload admin UI |
 | `/api/availability` | `src/app/(app)/api/availability/route.ts` | `force-dynamic`, GET only |
 | `/api/availability/dates` | `src/app/(app)/api/availability/dates/route.ts` | `force-dynamic`, GET only, `?service=&from=&days=` → dates with a free slot |
 | `/api/booking-requests` | `src/app/(app)/api/booking-requests/route.ts` | `force-dynamic`, POST only; the public widget's submit → `createBooking`. `/api/bookings` is Payload's own endpoint, used by the admin |
 | `/api/reviews` | `src/app/(app)/api/reviews/route.ts` | `force-dynamic`, POST only; per-IP rate limit (3/h) → `submitReview`; `201 {ok:true}` (also for a honeypot drop), `429` when limited |
 | `/api/reviews/withdraw` | `src/app/(app)/api/reviews/withdraw/route.ts` | `force-dynamic`, **POST only** (no GET, so a link preview can't erase) `{ token }` → `withdrawConsent`; `200 {ok:true}`, or the same neutral `404` for unknown/used/missing/malformed token |
+| `/api/gift-voucher-withdrawals` | `src/app/(app)/api/gift-voucher-withdrawals/route.ts` | `force-dynamic`, POST only; per-IP rate limit (10/h) → `previewWithdrawal` `{preview}`, or with `confirm: true` → `confirmWithdrawal` `{receipt}`; 404 unless `profile.giftCards` |
 | `/api/gift-voucher-orders` | `src/app/(app)/api/gift-voucher-orders/route.ts` | `force-dynamic`, POST only; per-IP rate limit (5/h) → `placeGiftVoucherOrder`; `201 {order}` (`order: null` for a honeypot drop), `404` while sales are closed |
 | `/api/admin/bookings/[id]/confirm` | `src/app/(app)/api/admin/bookings/[id]/confirm/route.ts` | POST, requires Payload session |
 | `/api/admin/bookings/[id]/reject` | `src/app/(app)/api/admin/bookings/[id]/reject/route.ts` | POST, requires Payload session |
@@ -73,6 +75,8 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/api/admin/gift-vouchers/[id]/resend` | `src/app/(app)/api/admin/gift-vouchers/[id]/resend/route.ts` | POST, requires Payload session → `resendGiftVoucher`; same answer as `paid` |
 | `/api/admin/gift-vouchers/[id]/pdf` | `src/app/(app)/api/admin/gift-vouchers/[id]/pdf/route.ts` | GET, requires Payload session → `giftVoucherPdf`; the coupon as a download |
 | `/api/admin/gift-vouchers/[id]/redeem` | `src/app/(app)/api/admin/gift-vouchers/[id]/redeem/route.ts` | POST, requires Payload session → `redeemGiftVoucher`; 404 unless `profile.giftCards` |
+| `/api/admin/gift-vouchers/[id]/withdraw` | `src/app/(app)/api/admin/gift-vouchers/[id]/withdraw/route.ts` | POST, admin session → `withdrawForBuyer`; `200 {receipt}` |
+| `/api/admin/gift-vouchers/[id]/refunded` | `src/app/(app)/api/admin/gift-vouchers/[id]/refunded/route.ts` | POST, admin session → `markGiftVoucherRefunded` |
 | `/api/admin/schedule` | `src/app/(app)/api/admin/schedule/route.ts` | GET, requires Payload session, `?from=YYYY-MM-DD&days=1-14` |
 | `/api/contact` | `src/app/(app)/api/contact/route.ts` | POST only, no auth, no DB writes |
 | `/api/cron/reminders` | `src/app/(app)/api/cron/reminders/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, returns `{ sent, failed }` |
@@ -121,7 +125,7 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 | `Services` | Šiauliai price list: layout and wording from `lib/services-catalog.ts`, prices from the DB rows (matched by `slug`) | `services: Service[]` |
 | `About` | About section | `phone: string` |
 | `Contact` | Contact section | `phone`, `email`, `address`, `hoursDisplay`, `mapUrl` (profile `site.mapUrl`) |
-| `Footer` | Site footer; "Atsiliepimai" nav link when `profile.reviews` (server-rendered only) | `phone`, `email`, `address`, `workingHoursStart`, `workingHoursEnd`, `openDays: string[]` |
+| `Footer` | Site footer; "Atsiliepimai" nav link when `profile.reviews`, „Atsisakyti sutarties čia“ where gift voucher terms are up (async, server-rendered only) | `phone`, `email`, `address`, `workingHoursStart`, `workingHoursEnd`, `openDays: string[]` |
 | `Trust` | Trust signals strip | none |
 | `Quote` | Pull-quote block | none |
 | `Gallery` | Photo gallery | `items?` (defaults to the Šiauliai photos) |
@@ -130,7 +134,7 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 | `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day (today included while it has later times), phone CTA when none; a 409 on submit returns to step 2 with fresh times | `services`, `preselectedSlug?`, `phone` |
 | `BookingActions` | Payload admin `AfterFields` — confirm/reject/cancel buttons | rendered via `admin.components.edit.AfterFields` in `Bookings` collection |
 | `ReviewActions` | Payload admin — Pašalinti (required ground select + optional note; the *Autoriaus atšaukimas* ground erases at once, with a confirm and no note) / Grąžinti (only within 30 days) / on a `removed` review, "Ištrinti dabar (autoriaus atšaukimas)"; hidden for non-admins and on reviews about the user's own Specialistas | `ui` field `reviewActions` in `Reviews` collection |
-| `GiftVoucherActions` | Payload admin — „Pažymėti apmokėtu“, „Panaudoti“, send/resend and „Atsisiųsti PDF“ on a gift voucher, or why it can’t be used (`ui` field on `gift-vouchers`) | none (Payload hooks) |
+| `GiftVoucherActions` | Payload admin — „Pažymėti apmokėtu“, „Panaudoti“, send/resend, „Atsisiųsti PDF“, „Atsisakyti pirkėjo prašymu“ and „Pažymėti grąžintu“ on a gift voucher, or why it can’t be used (`ui` field on `gift-vouchers`) | none (Payload hooks) |
 | `GiftVoucherTerms` | Gift voucher terms, on the page or in an email (`variant="email"` adds inline styles) | `terms: TermsSection[]`, `variant?` |
 | `WeekSchedule` | Payload admin `AfterDashboard` — 7-day widget: open windows (blue) + confirmed bookings (green); empty days show **Uždaryta** | registered via `admin.components.afterDashboard` in `payload.config.ts` |
 | `ScrollRevealInit` | Mounts scroll-reveal animations | none |
@@ -216,10 +220,11 @@ Validates → re-checks availability (409 if the slot is taken or has started) �
 
 ### Gift vouchers
 
-- `src/lib/giftVoucherRules.ts` (pure, shared with the admin) — statuses, `nextVoucherNumber`, `parseVoucherNumber`, `isOnlineAmount` (20–500), `isValidIban`/`formatIban`, `vilniusDay`/`storedDay`, `addDays`, `salesOpen`, `validateVoucherOrder` (order form and server), `payRefusal`, `redeemRefusal` (LT reason or null)
+- `src/lib/giftVoucherRules.ts` (pure, shared with the admin) — statuses, `nextVoucherNumber`, `parseVoucherNumber`, `isOnlineAmount` (20–500), `isValidIban`/`formatIban`, `vilniusDay`/`storedDay`, `addDays`, `salesOpen`, `validateVoucherOrder` (order form and server), `payRefusal`, `redeemRefusal`, `withdrawalRefusal`/`onlineWithdrawalRefusal`, `refundRefusal` (LT reason or null), `withdrawalLastDay`, `validateWithdrawal`
 - `src/lib/giftVoucherCreate.ts` — `prepareNewVoucher(data, req)`, the create hook: origin, first status, valid-until date, payment deadline (online), number (under an advisory lock)
 - `src/lib/giftVoucherOrder.ts` — `loadGiftVoucherOffer(payload)` → what the order page may show, or null while sales are closed; `placeGiftVoucherOrder(payload, input)` → `{ order } | { error, status, fieldErrors? }`, then the buyer email and alerts to `giftVouchers.alertEmails`
-- `src/lib/giftVouchers.ts` — the only code that changes a status: `redeemGiftVoucher`, `markGiftVoucherPaid(payload, id, userId)` → `{ voucher, coupon? } | { error, status }`; also `resendGiftVoucher(payload, id)` and `giftVoucherPdf(payload, id)`
+- `src/lib/giftVouchers.ts` — `changeVoucher(payload, id, refusalFor, change)`: every status change goes through it (row lock, check, write); `redeemGiftVoucher`, `markGiftVoucherPaid(payload, id, userId)` → `{ voucher, coupon? } | { error, status }`; also `resendGiftVoucher(payload, id)` and `giftVoucherPdf(payload, id)`
+- `src/lib/giftVoucherWithdrawal.ts` — `previewWithdrawal`, `confirmWithdrawal` (buyer: number + email), `withdrawForBuyer`, `markGiftVoucherRefunded` (staff); sends the buyer's confirmation and the alert
 - `src/lib/giftVoucherCoupon.ts` — `buildCouponPdf`, `deliverCoupon` (emails it, stamps `couponSentAt`, never throws), `deliverStaffSale` (create hook), `withdrawalUrl(number)`
 - `src/lib/giftVoucherPdf/` — `renderGiftVoucherPdf(data)` → one A5 landscape page; import it dynamically. Fonts are colocated
 - `src/lib/giftVoucherTerms.ts` — `giftVoucherTerms(values)`: the one source of the terms text (page and order email); `loadGiftVoucherTerms(payload)` → sections filled from the settings, or null where they must not be shown
@@ -329,7 +334,7 @@ Each: validates state transition → updates booking → writes AuditLog → fir
 ```ts
 sendEmail(template: EmailTemplate, to: string, data: EmailData): Promise<void>
 ```
-Catches and logs — never rethrows. `EmailTemplate` = `'booking-received' | 'booking-confirmed' | 'booking-rejected' | 'booking-cancelled' | 'booking-reminder' | 'new-booking-alert' | 'booking-cancelled-alert' | 'contact-enquiry-alert' | 'new-review-alert' | 'review-published' | 'gift-voucher-order' | 'gift-voucher-order-alert' | 'gift-voucher-coupon'`. Returns whether the mail service accepted the message; an optional 4th argument adds attachments.
+Catches and logs — never rethrows. `EmailTemplate` = `'booking-received' | 'booking-confirmed' | 'booking-rejected' | 'booking-cancelled' | 'booking-reminder' | 'new-booking-alert' | 'booking-cancelled-alert' | 'contact-enquiry-alert' | 'new-review-alert' | 'review-published' | 'gift-voucher-order' | 'gift-voucher-order-alert' | 'gift-voucher-coupon' | 'gift-voucher-withdrawal' | 'gift-voucher-withdrawal-alert'`. Returns whether the mail service accepted the message; an optional 4th argument adds attachments.
 
 ### `src/app/(app)/api/admin/parseAdminRequest.ts`
 ```ts
@@ -365,7 +370,7 @@ Role checks for every collection, global and admin route. `staff` edits site con
 | `email.ts` | `sendEmail(template, to, data)` — renders + sends via Resend singleton |
 | `types.ts` | `EmailTemplate` union, `EmailData` variants |
 | `styles.ts` | Shared inline style tokens for all email templates |
-| `templates/` | 13 React Email components (received, confirmed, rejected, cancelled, reminder, new-booking alert, cancelled alert, contact enquiry alert, new-review alert, review-published receipt, gift voucher order, gift voucher order alert, gift voucher coupon) |
+| `templates/` | 15 React Email components (received, confirmed, rejected, cancelled, reminder, new-booking alert, cancelled alert, contact enquiry alert, new-review alert, review-published receipt, gift voucher order, gift voucher order alert, gift voucher coupon, withdrawal, withdrawal alert) |
 | `smoke-test.ts` | Run with `npx tsx src/lib/notifications/smoke-test.ts` — no API keys needed |
 
 ---

@@ -1,4 +1,4 @@
-import { ValidationError, type PayloadRequest } from 'payload'
+import { ValidationError, type Payload, type PayloadRequest } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { resolveProfile } from './profile'
 import {
@@ -29,16 +29,22 @@ const fail = (req: PayloadRequest, path: string, message: string) =>
 /** Serialises number allocation: held until the surrounding transaction ends. */
 const NUMBERING_LOCK = 61_2026
 
-async function lockNumbering(req: PayloadRequest): Promise<void> {
-  // The adapter keeps each open transaction's connection in `sessions`; the lock
-  // is worthless on any other connection, so refuse rather than number unsafely.
-  const { sessions } = req.payload.db as unknown as {
+/**
+ * The connection of an open transaction: the adapter keeps each one's in
+ * `sessions`. A lock taken on any other connection protects nothing, so refuse.
+ */
+export function transactionDb(payload: Payload, id: string | number | null | undefined) {
+  const { sessions } = payload.db as unknown as {
     sessions: Record<string, { db: { execute: (q: unknown) => Promise<unknown> } } | undefined>
   }
-  const id = await req.transactionID
   const session = id == null ? undefined : sessions[String(id)]
-  if (!session) throw new Error('[giftVouchers] numbering needs an open transaction')
-  await session.db.execute(sql`SELECT pg_advisory_xact_lock(${NUMBERING_LOCK})`)
+  if (!session) throw new Error('[giftVouchers] needs an open transaction')
+  return session.db
+}
+
+async function lockNumbering(req: PayloadRequest): Promise<void> {
+  const db = transactionDb(req.payload, await req.transactionID)
+  await db.execute(sql`SELECT pg_advisory_xact_lock(${NUMBERING_LOCK})`)
 }
 
 async function allocateNumber(req: PayloadRequest, prefix: string, year: number): Promise<string> {

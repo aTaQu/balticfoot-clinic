@@ -8,11 +8,13 @@ import {
   ONLINE_AMOUNT_MIN,
   PAYMENT_DAYS,
   VOUCHER_TERMS_PATH,
+  WITHDRAWAL_DAYS,
   formatEuros,
   formatIban,
   isOnlineAmount,
   parseAmount,
   validateVoucherOrder,
+  withdrawalPath,
   type VoucherOrderErrors,
 } from '@/lib/giftVoucherRules'
 import form from '../atsiliepimai/rasyti/ReviewForm.module.css'
@@ -287,6 +289,12 @@ function Confirmation({ order }: { order: GiftVoucherOrder }) {
       <p>
         Šiuos duomenis ir taisykles siunčiame ir el. paštu {order.buyerEmail}. Jei laiško nerandate,
         patikrinkite šlamšto aplanką.
+      </p>
+      <p>
+        Jei persigalvosite, sutarties galite atsisakyti per {WITHDRAWAL_DAYS} dienų:{' '}
+        <a href={withdrawalPath(order.number)} className={styles.link}>
+          Atsisakyti sutarties čia
+        </a>
       </p>
     </div>
   )

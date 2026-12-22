@@ -2,11 +2,11 @@ import type { Payload, PayloadRequest } from 'payload'
 import { SITE_URL } from './constants'
 import { formatOpenDays } from './format'
 import {
-  VOUCHER_WITHDRAWAL_PATH,
-  WITHDRAWAL_DAYS,
-  addDays,
+  onlineWithdrawalRefusal,
   redeemRefusal,
   vilniusDay,
+  withdrawalLastDay,
+  withdrawalPath,
 } from './giftVoucherRules'
 import { sendEmail } from './notifications/email'
 import { resolveProfile } from './profile'
@@ -29,9 +29,12 @@ export interface CouponRow {
   amount: number
   buyerName?: string | null
   buyerEmail?: string | null
+  paymentMethod?: string | null
   recipientName?: string | null
   orderedAt: string
   validUntil?: string | null
+  refundDueAt?: string | null
+  refundedAt?: string | null
 }
 
 export type CouponDelivery = 'sent' | 'failed' | 'no_email'
@@ -39,9 +42,8 @@ export type CouponDelivery = 'sent' | 'failed' | 'no_email'
 /** Plain letters only: some mail clients garble others in a file name. */
 export const couponFileName = (number: string) => `Dovanu-kuponas-${number}.pdf`
 
-/** The online withdrawal page, with the coupon number filled in (#60). */
-export const withdrawalUrl = (number: string) =>
-  `${SITE_URL}${VOUCHER_WITHDRAWAL_PATH}?numeris=${encodeURIComponent(number)}`
+/** For emails; `withdrawalPath` is the same page for links on the site. */
+export const withdrawalUrl = (number: string) => `${SITE_URL}${withdrawalPath(number)}`
 
 export async function buildCouponPdf(
   payload: Payload,
@@ -86,9 +88,6 @@ export async function deliverCoupon(
   try {
     const pdf = await buildCouponPdf(payload, voucher, req)
     const settings = await payload.findGlobal({ slug: 'clinic-settings', depth: 0, req })
-    const lastDay = addDays(vilniusDay(voucher.orderedAt), WITHDRAWAL_DAYS)
-    // Only an online order carries the legal right to withdraw, and only for 14 days.
-    const canWithdraw = voucher.source === 'online' && vilniusDay(new Date()) <= lastDay
     sent = await sendEmail(
       'gift-voucher-coupon',
       to,
@@ -100,7 +99,9 @@ export async function deliverCoupon(
         validUntil: vilniusDay(voucher.validUntil!),
         clinicPhone: settings.phone,
         bookingUrl: `${SITE_URL}/rezervacija`,
-        withdrawal: canWithdraw ? { url: withdrawalUrl(voucher.number), lastDay } : null,
+        withdrawal: onlineWithdrawalRefusal(voucher)
+          ? null
+          : { url: withdrawalUrl(voucher.number), lastDay: withdrawalLastDay(voucher.orderedAt) },
       },
       [{ name: couponFileName(voucher.number), content: pdf }],
     )

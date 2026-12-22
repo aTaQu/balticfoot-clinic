@@ -3,7 +3,17 @@
 import { useState, type CSSProperties } from 'react'
 import { useDocumentInfo, useFormFields, useFormModified } from '@payloadcms/ui'
 import { useRouter } from 'next/navigation'
-import { payRefusal, redeemRefusal } from '@/lib/giftVoucherRules'
+import { formatDateLT } from '@/lib/format'
+import {
+  REFUND_DAYS,
+  formatEuros,
+  owesRefund,
+  payRefusal,
+  redeemRefusal,
+  refundRefusal,
+  vilniusDay,
+  withdrawalRefusal,
+} from '@/lib/giftVoucherRules'
 
 /**
  * Coupon buttons under the gift voucher form (spec #61). Same pattern as
@@ -21,6 +31,9 @@ export function GiftVoucherActions() {
   const recipientName = useFormFields(([fields]) => fields?.recipientName?.value as string | undefined)
   const buyerEmail = useFormFields(([fields]) => fields?.buyerEmail?.value as string | undefined)
   const couponSentAt = useFormFields(([fields]) => fields?.couponSentAt?.value as string | undefined)
+  const paymentMethod = useFormFields(([fields]) => fields?.paymentMethod?.value as string | undefined)
+  const refundDueAt = useFormFields(([fields]) => fields?.refundDueAt?.value as string | undefined)
+  const refundedAt = useFormFields(([fields]) => fields?.refundedAt?.value as string | undefined)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -31,9 +44,21 @@ export function GiftVoucherActions() {
   const canPay = payRefusal({ status, validUntil }) === null
   const refusal = redeemRefusal({ status, validUntil })
   const usable = refusal === null
+  const canWithdraw = withdrawalRefusal({ status }) === null
+  const refundOwed = refundRefusal({ status, refundDueAt, refundedAt }) === null
+  const euros = formatEuros(amount ?? 0)
+  const refundWay =
+    paymentMethod === 'transfer' ? 'į sąskaitą, iš kurios buvo sumokėta' : 'tokiu pačiu būdu, kokiu buvo sumokėta'
   const disabled = loading || modified
 
-  async function act(action: 'paid' | 'resend' | 'redeem', question?: string) {
+  const withdrawQuestion = [
+    'Ar pirkėjas prašo atsisakyti sutarties? Atšaukti nebus galima.',
+    owesRefund(status)
+      ? `Reikės grąžinti ${euros} per ${REFUND_DAYS} dienų nuo pirkėjo prašymo. Jei jis parašė anksčiau nei šiandien, skaičiuokite nuo tos dienos.`
+      : 'Kuponas neapmokėtas, todėl grąžinti nieko nereikės.',
+  ].join('\n\n')
+
+  async function act(action: 'paid' | 'resend' | 'redeem' | 'withdraw' | 'refunded', question?: string) {
     if (question && !window.confirm(question)) return
     setLoading(true)
     setError(null)
@@ -47,6 +72,10 @@ export function GiftVoucherActions() {
       }
       if (json.coupon === 'sent') setNotice(`Kuponas išsiųstas adresu ${buyerEmail}.`)
       if (json.coupon === 'failed') setError('Laiško išsiųsti nepavyko. Bandykite dar kartą arba atsisiųskite PDF.')
+      const acknowledged = json.receipt?.email
+      if (acknowledged === 'sent') setNotice(`Atsisakymas užregistruotas. Patvirtinimas išsiųstas adresu ${buyerEmail}.`)
+      if (acknowledged === 'failed') setError('Atsisakymas užregistruotas, bet laiško pirkėjui išsiųsti nepavyko. Parašykite jam patys.')
+      if (acknowledged === 'no_email') setNotice('Atsisakymas užregistruotas. Pirkėjo el. pašto nėra, todėl laiškas nesiųstas.')
       router.refresh()
     } catch {
       setError('Serverio klaida')
@@ -87,7 +116,12 @@ export function GiftVoucherActions() {
         </p>
       )}
       {!usable && <p style={{ color: 'var(--theme-elevation-500)', margin: '0 0 1rem' }}>{refusal}</p>}
-      {modified && (canPay || usable) && (
+      {refundOwed && refundDueAt && (
+        <p style={{ marginBottom: '1rem', fontWeight: 600 }}>
+          Grąžinkite {euros} iki {formatDateLT(vilniusDay(refundDueAt))} {refundWay}.
+        </p>
+      )}
+      {modified && (canPay || usable || canWithdraw || refundOwed) && (
         <p style={{ color: 'var(--theme-elevation-500)', marginBottom: '1rem' }}>
           Pirmiausia išsaugokite pakeitimus.
         </p>
@@ -127,6 +161,21 @@ export function GiftVoucherActions() {
               Atsisiųsti PDF
             </a>
           </>
+        )}
+        {refundOwed && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={() => act('refunded', `Ar jau grąžinote ${euros} pirkėjui? Atšaukti nebus galima.`)}
+            style={button('primary')}
+          >
+            {loading ? 'Apdorojama…' : 'Pažymėti grąžintu'}
+          </button>
+        )}
+        {canWithdraw && (
+          <button type="button" disabled={disabled} onClick={() => act('withdraw', withdrawQuestion)} style={button('plain')}>
+            Atsisakyti pirkėjo prašymu
+          </button>
         )}
       </div>
     </div>
