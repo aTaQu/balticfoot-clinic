@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { adminOnly } from '../lib/access'
 
 /**
  * Clients — the per-clinic patient directory (map #14 / tickets #19, #24).
@@ -36,6 +37,13 @@ export const Clients: CollectionConfig = {
       // with per-field match annotation. Mounted above the native list table.
       beforeListTable: ['@/components/admin/ClientSearch#ClientSearch'],
     },
+  },
+  // Patient data: admin only.
+  access: {
+    read: adminOnly,
+    create: adminOnly,
+    update: adminOnly,
+    delete: adminOnly,
   },
   fields: [
     {

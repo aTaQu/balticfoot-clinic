@@ -13,7 +13,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 |------|-----------|--------------------|
 | New lib helper | `src/lib/bookingActions.ts` | Result-type union, typed collection constants, fire-and-forget notifications |
 | New admin API route | `src/app/(app)/api/admin/bookings/[id]/confirm/route.ts` | `parseAdminRequest` usage, thin handler pattern |
-| New public API route | `src/app/(app)/api/bookings/route.ts` | Input validation, `force-dynamic`, error shape |
+| New public API route | `src/app/(app)/api/booking-requests/route.ts` | Input validation, `force-dynamic`, error shape. Never put one at `/api/<collection slug>` (see gotchas) |
 | New AfterFields widget | `src/components/admin/BookingActions.tsx` | `useDocumentInfo`, inline styles (not Tailwind), `router.refresh()` |
 | New AfterDashboard widget | `src/components/admin/WeekSchedule.tsx` | `useEffect` fetch with `AbortController`, inline styles, registered via `admin.components.afterDashboard` + `importMap.ts` |
 | Integration test | `src/lib/bookingActions.test.ts` | `beforeAll` payload init, `afterEach` cleanup, far-future dates |
@@ -34,6 +34,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 - **`formatDateLT`** — lives in `src/lib/format.ts`. Don't add it elsewhere.
 - **CRLF on this devcontainer** — WSL2/Windows writes CRLF to the working tree. `.gitattributes` normalises on commit. Always `git add <specific files>` — never `git add .` — to avoid staging line-ending-only noise.
 
+- **Never add a route at a collection's URL** — Payload's REST API is the catch-all `/api/[...slug]`, and Next prefers a more specific file, so `src/app/(app)/api/<slug>/route.ts` takes that collection's list, create and bulk operations away from the admin. `src/app/(app)/api/routeShadowing.test.ts` fails on it. `/api/reviews` is the one exception: Payload denies every write on `reviews`.
 - **Dev/test DB syncs via Payload `push`, not the migration chain** — booting payload (incl. vitest) reconciles schema via dev push. A collection rename/drop makes push ask an **interactive** "create or rename?" question that **hangs** under `docker exec` (no TTY). To land a schema change for the test loop, apply the transition SQL directly (`psql`, mirroring Payload's deterministic table/index naming) so push sees no diff — then commit a hand-written migration file (modelled on an existing one) as the **prod** artifact. The migration files are for prod (`payload migrate`); they are not what syncs the dev DB.
 
 ---
@@ -56,7 +57,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/admin/[[...segments]]` | `src/app/(payload)/admin/[[...segments]]/page.tsx` | Payload admin UI |
 | `/api/availability` | `src/app/(app)/api/availability/route.ts` | `force-dynamic`, GET only |
 | `/api/availability/dates` | `src/app/(app)/api/availability/dates/route.ts` | `force-dynamic`, GET only, `?service=&from=&days=` → dates with a free slot |
-| `/api/bookings` | `src/app/(app)/api/bookings/route.ts` | `force-dynamic`, POST only |
+| `/api/booking-requests` | `src/app/(app)/api/booking-requests/route.ts` | `force-dynamic`, POST only; the public widget's submit → `createBooking`. `/api/bookings` is Payload's own endpoint, used by the admin |
 | `/api/reviews` | `src/app/(app)/api/reviews/route.ts` | `force-dynamic`, POST only; per-IP rate limit (3/h) → `submitReview`; `201 {ok:true}` (also for a honeypot drop), `429` when limited |
 | `/api/reviews/withdraw` | `src/app/(app)/api/reviews/withdraw/route.ts` | `force-dynamic`, **POST only** (no GET, so a link preview can't erase) `{ token }` → `withdrawConsent`; `200 {ok:true}`, or the same neutral `404` for unknown/used/missing/malformed token |
 | `/api/admin/bookings/[id]/confirm` | `src/app/(app)/api/admin/bookings/[id]/confirm/route.ts` | POST, requires Payload session |
@@ -307,7 +308,15 @@ Catches and logs — never rethrows. `EmailTemplate` = `'booking-received' | 'bo
 ```ts
 parseAdminRequest(request, params): Promise<{ payload, userId: number, id: number, bookingId: number } | { response: NextResponse }>
 ```
-Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in result` to short-circuit on 401/400.
+Authenticates via `payload.auth()`, requires `role: 'admin'`, parses `[id]` param. Check `'response' in result` to short-circuit on 401/403/400.
+
+### `src/lib/access.ts`
+```ts
+isAdmin(user): boolean
+adminOnly, loggedIn, adminOrSelf: Access   // collections and globals
+adminOnlyField: FieldAccess
+```
+Role checks for every collection, global and admin route. `staff` edits site content and never sees patient data. A new collection needs its own `access` and a row in `access.test.ts`. The full role table is asserted there.
 
 ---
 

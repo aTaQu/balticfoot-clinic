@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
+import { isAdmin } from '@/lib/access'
 import { resolveProfile } from '@/lib/profile'
 import { searchClients, type ClientRecord } from '@/lib/clients'
 
@@ -25,6 +26,9 @@ export async function GET(request: NextRequest) {
     const { user } = await payload.auth({ headers: request.headers })
     if (!user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (!isAdmin(user)) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     const { searchParams } = request.nextUrl

@@ -553,3 +553,35 @@ Upgraded every Payload package from 3.81.0 to 3.97.0, Next from 16.2.2 to 16.4.6
   - `esbuild` 0.25 under `@esbuild-kit/core-utils`, an abandoned package that drizzle-kit lists but doesn't load. It is the version drizzle-kit already uses.
   - `dompurify` 3.5 under `monaco-editor`. The admin loads Monaco from a CDN, so the npm copy only provides types. Without the override, `npm audit fix` downgrades Monaco to 0.53.
 - **On the next Payload upgrade, remove the overrides and run the audit again.** Keep only the ones still needed. npm doesn't apply a new override to a package already nested in the lockfile; delete that lockfile entry first.
+
+## Roles: `admin` runs the clinic, `staff` edits content — decided 2026-12-22
+
+David's decision: `staff` is a content role with **no patient data**. It can serve as the restricted login that issue #70 plans, so no third role and no migration. Rejected: `staff` as a front-desk role that handles bookings, which would have left #70 needing a new role. If a clinic hires a receptionist, that becomes a new role.
+
+| | admin | staff |
+| --- | --- | --- |
+| Users | all | read and update own record |
+| Bookings, Clients | all | none |
+| Audit log, Reviews | read | none |
+| Darbo laikai, Darbo grafikas, Nedarbo laikas | all | read |
+| Services, Media | all | read, create, update |
+| Blog posts | all | all |
+| Practitioners | all | read, update |
+| Clinic settings | read, update | read, update |
+| Admin API routes, dashboard schedule | yes | no |
+
+- **Admin-only fields:** `users.role`; `notificationEmails` in clinic settings (alerts carry patient data); `practitioners.user` (it decides who may moderate which reviews, #40).
+- **Reviews are read by admins only**, because surname and email are private. The other review rules and public read on `Media` stay.
+- **Checks live in `src/lib/access.ts`**, used by collections, the global and the admin routes. They bind the admin UI and REST API; public pages, online booking, seeds and crons use the local API, which bypasses them.
+- **`access.test.ts` asserts the whole table**, and fails when a registered collection is missing from it.
+- The "staff" in older entries and in `bookings.source` means clinic personnel, not this role.
+
+## Public booking route moved to /api/booking-requests — implemented 2026-12-22
+
+The public widget's route sat at `/api/bookings`, which is also Payload's REST endpoint for the `bookings` collection. Next picks the specific file over Payload's catch-all, so in the admin a manual booking failed to save ("Internal Server Error"), bulk edit and delete failed, and the double-booking warning (T7) never appeared because its lookup got a 405.
+
+- **The public route moved, not the admin.** Payload's admin URLs are fixed, ours aren't. Rejected forwarding admin requests from our route to Payload's handlers: it keeps two meanings on one URL and has to be kept in step with Payload.
+- **No patient data is opened up.** Payload answers that URL under the collection's own access rules (admins only, see Roles above), so logged-out visitors and `staff` get a 403.
+- **`/api/reviews` stays.** It has the same shape, but Payload denies create, update and delete on `reviews`, and the admin's list and edit views never call that URL.
+- **`routeShadowing.test.ts` guards it.** It reads the route files and every collection of both clinics, and fails on any route under a collection's URL. The `reviews` exception holds only while Payload denies every write there.
+- **Temporary redirect for pages opened before the deploy.** A rewrite in `next.config.ts` sends logged-out JSON requests for `/api/bookings` to the new route; without it, those visitors would get an error until they reload. The admin always has the session cookie, so it is never redirected. Remove it any time after 2027-01.

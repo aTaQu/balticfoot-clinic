@@ -1,4 +1,5 @@
 import type { CollectionConfig, FieldAccess } from 'payload'
+import { adminOnly } from '../lib/access'
 import { REVIEW_REMOVAL_REASONS, REVIEW_STATUSES } from '../lib/reviewRules'
 
 /**
@@ -19,7 +20,7 @@ import { REVIEW_REMOVAL_REASONS, REVIEW_STATUSES } from '../lib/reviewRules'
  *   the moderation module (`src/lib/reviewModeration.ts`, R4) and the purge
  *   (R6), both server-side.
  * - **delete** — never (#40): removal leaves a tombstone, it does not delete.
- * - **read** — logged-in staff only: surname and email are private.
+ * - **read** — admin only: surname and email are private.
  *
  * Personal fields are NOT `required` at schema level, on purpose: a purged or
  * erased review blanks them (spec #43 "Blanking") and must still save. "Required
@@ -45,7 +46,7 @@ export const Reviews: CollectionConfig = {
       'Atsiliepimai skelbiami iš karto. Jų turinio redaguoti ar ištrinti negalima.',
   },
   access: {
-    read: ({ req }) => Boolean(req.user),
+    read: adminOnly,
     create: never,
     update: never,
     delete: never,
