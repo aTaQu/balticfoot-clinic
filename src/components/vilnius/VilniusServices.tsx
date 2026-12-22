@@ -1,6 +1,6 @@
 import Link from 'next/link'
 import type { Service } from '../../../payload-types'
-import { formatDurationLabel, formatPriceLabel } from './servicePriceLabels'
+import { formatDurationLabel, formatPriceLabel } from '@/lib/servicePriceLabels'
 import styles from './VilniusServices.module.css'
 
 /**

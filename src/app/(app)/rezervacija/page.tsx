@@ -7,7 +7,7 @@ import Footer from '@/components/Footer'
 import BookingWizard from '@/components/BookingWizard/BookingWizard'
 import ScrollRevealInit from '@/components/ScrollRevealInit'
 import { SITE_URL } from '@/lib/constants'
-import { ALL_SERVICE_ITEMS } from '@/lib/services-catalog'
+import { VENETA_ONLY_SLUGS } from '@/lib/services-catalog'
 import { bookingClinicLabel, resolveProfile, type ClinicKey } from '@/lib/profile'
 import { offeredServices, type RelationshipValue } from '@/lib/practitioners'
 
@@ -49,7 +49,7 @@ export default async function RezervacijaPage({ searchParams }: Props) {
       collection: 'services',
       where: { active: { equals: true } },
       sort: 'name',
-      limit: 20,
+      limit: 200,
     }),
     payload.findGlobal({ slug: 'clinic-settings' }) as Promise<ClinicSetting>,
   ])
@@ -82,10 +82,7 @@ export default async function RezervacijaPage({ searchParams }: Props) {
     practitionerId = selected?.id ?? null
     services = offeredServices(allServices, selected?.excludedServices)
   } else {
-    const venetaOnlySlugs = new Set(
-      ALL_SERVICE_ITEMS.filter((i) => i.venetaOnly && i.slug).map((i) => i.slug as string),
-    )
-    services = allServices.filter((s) => !venetaOnlySlugs.has(s.slug))
+    services = allServices.filter((s) => !VENETA_ONLY_SLUGS.has(s.slug))
   }
 
   const clinicLabel = bookingClinicLabel(profile.site)

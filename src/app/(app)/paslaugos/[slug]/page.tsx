@@ -8,7 +8,9 @@ import Footer from '@/components/Footer'
 import Link from 'next/link'
 import styles from './ServicePage.module.css'
 import { SITE_URL } from '@/lib/constants'
-import { findServiceBySlug, formatPrice, VENETA_PHONE } from '@/lib/services-catalog'
+import { VENETA_ONLY_SLUGS, VENETA_PHONE } from '@/lib/services-catalog'
+import { formatPriceText } from '@/lib/servicePriceLabels'
+import { resolveProfile } from '@/lib/profile'
 
 export const dynamic = 'force-dynamic'
 
@@ -109,11 +111,11 @@ export default async function ServicePage({ params }: Props) {
               <aside className={styles.sidebar}>
                 <div className={styles.card}>
                   {(() => {
-                    const catalogItem = findServiceBySlug(slug)
-                    const priceText = catalogItem
-                      ? formatPrice(catalogItem.price)
-                      : `${service.price} €`
-                    const venetaOnly = catalogItem?.venetaOnly ?? false
+                    const priceText = formatPriceText(service)
+                    // Veneta works in Šiauliai only; Vilnius shares these slugs
+                    // but books them online.
+                    const venetaOnly =
+                      resolveProfile().key === 'siauliai' && VENETA_ONLY_SLUGS.has(slug)
                     return (
                       <>
                         <div className={styles.cardRow}>

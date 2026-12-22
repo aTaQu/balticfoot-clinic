@@ -1,19 +1,13 @@
 import type { Payload } from 'payload'
 
 /**
- * Shared demo service catalog + idempotent upsert loop.
+ * Šiauliai service catalog: seed data for an empty DB, plus the one-time
+ * backfill below. After that the admin owns `services`, prices included, and
+ * nothing here is written again.
  *
- * Extracted verbatim from the original Šiauliai seed so both clinics seed the
- * same generic podiatry catalog. Šiauliai keeps it as its live price list. (The
- * Vilnius seed used it as placeholder content (T9/#34) until Vilnius got its own
- * price list, `services-catalog.vilnius.ts`.) The data and the
- * upsert behaviour are unchanged from the inline version `siauliaiSeed` used, so
- * the Šiauliai seed output stays byte-identical.
- *
- * Upsert-by-slug: creates missing entries, updates
- * name/price/duration/icon/shortDescription on existing ones so the catalog
- * remains the source of truth. The long `description` is left to admin editing —
- * only set on create / when the catalog carries one.
+ * (The Vilnius seed used this list as placeholder content (T9/#34) until Vilnius
+ * got its own, `services-catalog.vilnius.ts`; that is why its test still
+ * compares the two.)
  */
 export const serviceCatalog = [
   // Veneta-only — kept in DB so /paslaugos/[slug] pages render.
@@ -202,32 +196,113 @@ export const serviceCatalog = [
 ]
 
 /**
- * Idempotently sync the service catalog into the `services` collection.
- * Verbatim copy of the loop that previously lived inline in `siauliaiSeed`.
+ * On the price list since launch, but never in the DB. All three are done by
+ * Veneta only, so `VENETA_ONLY_SLUGS` keeps them out of the booking wizard.
+ * The durations are placeholders for staff-made bookings: no page prints them.
+ */
+export const phoneOnlyServices = [
+  {
+    name: 'Vizitas į namus',
+    slug: 'vizitas-i-namus',
+    price: 150,
+    duration: 60,
+    shortDescription:
+      'Profesionali pėdų priežiūra Jūsų namuose, kai apsilankymas klinikoje yra apsunkintas.',
+    icon: 'heart',
+    active: true,
+  },
+  {
+    name: 'Traumuoto nago korekcija',
+    slug: 'traumuoto-nago-korekcija',
+    price: 50,
+    duration: 30,
+    icon: 'shield',
+    active: true,
+  },
+  {
+    name: 'Korekcinės nagų sistemos',
+    slug: 'korekcines-nagu-sistemos',
+    price: 40,
+    duration: 30,
+    icon: 'shield',
+    active: true,
+  },
+]
+
+/** What the price list printed around each price while it was still in code. */
+export const priceListLabels: Record<
+  string,
+  { priceVeneta?: number; priceFrom?: boolean; priceNote?: string }
+> = {
+  'skubioji-pagalba': { priceFrom: true },
+  'vizitas-i-namus': { priceFrom: true },
+  'higienine-pedu-prieziura': { priceVeneta: 70 },
+  'medicininis-pedikiuras': { priceVeneta: 120 },
+  'grybelio-odos-valdymas': { priceVeneta: 100 },
+  'itrukusiu-kulnu-prieziura': { priceVeneta: 100 },
+  'hiperkeratozes-prieziura': { priceVeneta: 100 },
+  'nuospaudu-salinimas': { priceFrom: true },
+  'karpu-prieziura': { priceFrom: true },
+  'hiperhidrozes-valdymas': { priceFrom: true },
+  'tvarstymas-iskrovos-kompensacijos': { priceFrom: true },
+  'kitos-odos-bukles': { priceFrom: true },
+  'nagu-grybelio-gydymas': { priceFrom: true },
+  'sustorejusiu-nagu-valdymas': { priceFrom: true, priceNote: '/ 1 nagas' },
+  'iaugusio-nago-gydymas': { priceFrom: true, priceNote: '/ 1 nagas' },
+  'traumuoto-nago-korekcija': { priceFrom: true, priceNote: '/ 1 nagas' },
+  'korekcines-nagu-sistemos': { priceFrom: true, priceNote: '/ 1 nagas' },
+  'tvarstymas-tamponavimas': { priceFrom: true },
+  'nagu-protezavimas': { priceFrom: true },
+  'kitos-nagu-bukles': { priceFrom: true },
+  'probleminiu-ranku-procedura': { priceFrom: true },
+}
+
+const SEEDED_SERVICES = [...serviceCatalog, ...phoneOnlyServices].map((s, i) => ({
+  ...s,
+  ...priceListLabels[s.slug],
+  order: i + 1,
+}))
+
+/**
+ * Seed `services` once, then leave them to the admin.
+ *
+ * - Any service has an `order`: already seeded, nothing is written.
+ * - Empty table: the whole catalog is created.
+ * - Rows from before 2026-12-22 (no `order` anywhere): one-time backfill. It
+ *   adds what the price list used to print from code (Veneta's price, "nuo",
+ *   the note) and the three phone-only services. Name, price, duration and
+ *   `active` stay as they are in the admin.
+ *
+ * `order` is only the "done" marker here (Šiauliai's list order lives in
+ * `services-catalog.ts`), so it is written last: a backfill cut short by a crash
+ * runs again in full on the next boot.
  */
 export async function seedServiceCatalog(payload: Payload): Promise<void> {
-  let created = 0
-  let updated = 0
-  for (const service of serviceCatalog) {
-    const existing = await payload.find({
-      collection: 'services',
-      where: { slug: { equals: service.slug } },
-      limit: 1,
-    })
-    if (existing.totalDocs === 0) {
-      await payload.create({ collection: 'services', data: service })
-      created++
-    } else {
-      // Don't overwrite admin-edited long description if we don't have one.
-      const { description, ...catalogFields } = service
-      const data = description ? service : catalogFields
-      await payload.update({
-        collection: 'services',
-        id: existing.docs[0].id,
-        data,
-      })
-      updated++
+  const seeded = await payload.count({
+    collection: 'services',
+    where: { order: { exists: true } },
+  })
+  if (seeded.totalDocs > 0) return
+
+  const existing = await payload.find({ collection: 'services', limit: 0, pagination: false })
+  const idBySlug = new Map(existing.docs.map((s) => [s.slug, s.id]))
+  const phoneOnly = new Set(phoneOnlyServices.map((s) => s.slug))
+
+  for (const { order: _order, ...service } of SEEDED_SERVICES) {
+    const id = idBySlug.get(service.slug)
+    const labels = priceListLabels[service.slug]
+    if (id !== undefined) {
+      if (labels) await payload.update({ collection: 'services', id, data: labels })
+    } else if (existing.docs.length === 0 || phoneOnly.has(service.slug)) {
+      const created = await payload.create({ collection: 'services', data: service })
+      idBySlug.set(service.slug, created.id)
     }
   }
-  payload.logger.info(`Services synced: ${created} created, ${updated} updated`)
+  for (const { slug, order } of SEEDED_SERVICES) {
+    const id = idBySlug.get(slug)
+    if (id !== undefined) await payload.update({ collection: 'services', id, data: { order } })
+  }
+  payload.logger.info(
+    existing.docs.length === 0 ? 'Services seeded' : 'Services backfilled with price list labels',
+  )
 }

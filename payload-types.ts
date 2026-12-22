@@ -200,6 +200,10 @@ export interface Service {
    */
   price: number;
   /**
+   * Pildyti tik jei Venetos ir Linos kainos skiriasi. Tada „Kaina“ yra Linos kaina (ji rodoma ir registracijos formoje), o kainoraštyje rodomos abi.
+   */
+  priceVeneta?: number | null;
+  /**
    * Pažymėjus kainoraštyje rodoma „nuo 60 €“. Netaikoma, jei įrašyta „Kaina iki“.
    */
   priceFrom?: boolean | null;
@@ -208,7 +212,7 @@ export interface Service {
    */
   priceTo?: number | null;
   /**
-   * Neprivaloma, rodoma po kaina smulkesniu šriftu, pvz. „už nagą“ arba „antras nagas +30 €“.
+   * Neprivaloma, rodoma prie kainos, pvz. „už nagą“ arba „antras nagas +30 €“.
    */
   priceNote?: string | null;
   /**
@@ -585,6 +589,7 @@ export interface ServicesSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
   price?: T;
+  priceVeneta?: T;
   priceFrom?: T;
   priceTo?: T;
   priceNote?: T;

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { formatDurationLabel, formatPriceLabel } from './servicePriceLabels'
+import {
+  formatDurationLabel,
+  formatPriceLabel,
+  formatPriceText,
+  specialistPrices,
+} from './servicePriceLabels'
 
 const amount = (s: Parameters<typeof formatPriceLabel>[0]) => formatPriceLabel(s).amount
 const note = (priceNote: string | null) => formatPriceLabel({ price: 60, priceNote }).note
@@ -62,5 +67,32 @@ describe('formatDurationLabel', () => {
 
   it('ignores a "to" that is not above the duration', () => {
     expect(formatDurationLabel(60, 30)).toBe('1 h')
+  })
+})
+
+describe('per-specialist prices (Šiauliai)', () => {
+  it('is one price for both when Veneta has none of her own', () => {
+    expect(specialistPrices({ price: 50 })).toBeNull()
+    expect(specialistPrices({ price: 50, priceVeneta: null })).toBeNull()
+    expect(formatPriceText({ price: 50, priceFrom: true, priceNote: '/ 1 nagas' })).toBe(
+      'nuo 50 € / 1 nagas',
+    )
+  })
+
+  it("shows Veneta's price beside Lina's when set", () => {
+    const s = { price: 50, priceVeneta: 70 }
+    expect(specialistPrices(s)).toEqual({ veneta: '70 €', lina: '50 €' })
+    expect(formatPriceText(s)).toBe('Pas Venetą – 70 € / Pas Liną – 50 €')
+  })
+
+  it('applies "nuo" to both, and "iki" to Lina only', () => {
+    expect(specialistPrices({ price: 50, priceVeneta: 70, priceFrom: true })).toEqual({
+      veneta: 'nuo 70 €',
+      lina: 'nuo 50 €',
+    })
+    expect(specialistPrices({ price: 50, priceTo: 60, priceVeneta: 70 })).toEqual({
+      veneta: '70 €',
+      lina: '50–60 €',
+    })
   })
 })

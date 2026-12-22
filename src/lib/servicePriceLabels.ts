@@ -1,12 +1,13 @@
-// Labels for the Vilnius "Paslaugos ir kainos" table, built from the admin's
-// numbers so the table can never disagree with the booking wizard.
+// Price and duration labels for both clinics' price lists, built from the
+// admin's numbers so a list can never disagree with the booking wizard.
 //
-// Price → { amount, note }; the cell prints the note as a smaller line under
-// the amount:
+// Price → { amount, note }. Vilnius prints the note as a smaller line under the
+// amount; Šiauliai prints it on the same line ("nuo 50 € / 1 nagas"):
 //   price 60                       → "60 €"
 //   price 60, priceFrom            → "nuo 60 €"
 //   price 60, priceTo 80           → "60–80 €"   (a range ignores "nuo")
 //   priceNote "už nagą"            → note "už nagą"
+// Šiauliai only: priceVeneta 70 on price 50 → Veneta "70 €", Lina "50 €".
 // Duration:
 //   duration 30                    → "30 min"
 //   duration 60, durationTo 120    → "1–2 h"
@@ -41,6 +42,30 @@ export function formatPriceLabel(s: {
   // On its own line a leading separator (", antras nagas…") reads as a typo.
   const note = s.priceNote?.trim().replace(/^[,;:–-]\s*/, '') || null
   return { amount, note }
+}
+
+type PriceFields = Parameters<typeof formatPriceLabel>[0]
+
+function inline(s: PriceFields): string {
+  const { amount, note } = formatPriceLabel(s)
+  return note ? `${amount} ${note}` : amount
+}
+
+/** Veneta's and Lina's prices, or null when the service has one price for both. */
+export function specialistPrices(
+  s: PriceFields & { priceVeneta?: number | null },
+): { veneta: string; lina: string } | null {
+  if (typeof s.priceVeneta !== 'number') return null
+  return {
+    veneta: inline({ ...s, price: s.priceVeneta, priceTo: null }),
+    lina: inline(s),
+  }
+}
+
+/** The whole price on one line. */
+export function formatPriceText(s: PriceFields & { priceVeneta?: number | null }): string {
+  const split = specialistPrices(s)
+  return split ? `Pas Venetą – ${split.veneta} / Pas Liną – ${split.lina}` : inline(s)
 }
 
 function minutes(m: number): string {

@@ -81,7 +81,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | Slug | File | Key fields |
 |------|------|------------|
 | `users` | `src/collections/Users.ts` | `name`, `email`, `role` (admin\|staff) |
-| `services` | `src/collections/Services.ts` | `name`, `slug`, `price`, `duration` (min), `description`, `shortDescription`, `icon`, `active` |
+| `services` | `src/collections/Services.ts` | `name`, `slug`, `price`, `priceVeneta` (Šiauliai), `priceFrom`, `priceTo`, `priceNote`, `duration` (min), `durationTo` + `order` (Vilnius), `description`, `shortDescription`, `icon`, `active` |
 | `blog-posts` | `src/collections/BlogPosts.ts` | `title`, `slug` (auto), `body` (Lexical), `status` (published\|draft), `publishedAt` |
 | `bookings` | `src/collections/Bookings.ts` | `service` (rel), `date`, `timeSlot`, `endTime` (computed, nullable), `status` (pending\|confirmed\|rejected\|cancelled), `patientName/Phone/Email`, `gdprConsent` |
 | `availability-windows` | `src/collections/AvailabilityWindows.ts` | `date`, `startTime`, `endTime`, `note`, `createdBy` (rel → users) — open windows (**Darbo laikai**); default-closed availability model |
@@ -108,14 +108,14 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 |-----------|-------------|---------------|
 | `Navigation` | Top nav bar — server wrapper reading the profile's `site.wordmark`, renders `NavigationClient` (Baltic Foot logo image when no wordmark) | none |
 | `Hero` | Homepage hero section | `phone: string` |
-| `Services` | Service card grid | `services: Service[]`, `onServiceSelect?: fn` |
+| `Services` | Šiauliai price list: layout and wording from `lib/services-catalog.ts`, prices from the DB rows (matched by `slug`) | `services: Service[]` |
 | `About` | About section | `phone: string` |
 | `Contact` | Contact section | `phone`, `email`, `address`, `hoursDisplay`, `mapUrl` (profile `site.mapUrl`) |
 | `Footer` | Site footer; "Atsiliepimai" nav link when `profile.reviews` (server-rendered only) | `phone`, `email`, `address`, `workingHoursStart`, `workingHoursEnd`, `openDays: string[]` |
 | `Trust` | Trust signals strip | none |
 | `Quote` | Pull-quote block | none |
 | `Gallery` | Photo gallery | `items?` (defaults to the Šiauliai photos) |
-| `vilnius/*` | **Vilnius (PODOTORIUM) homepage only** — `VilniusHomepage` (composition, rendered by `page.tsx` when `profile.key === 'vilnius'`), `VilniusHero`, `VilniusAbout`, `VilniusServices` (price table from `services-catalog.vilnius.ts`), `VilniusHowToBook`, `VilniusFaq`, `VilniusLocation` + `MapEmbed` (click-to-load Google map). Images in `public/images/vilnius/` | — |
+| `vilnius/*` | **Vilnius (PODOTORIUM) homepage only** — `VilniusHomepage` (composition, rendered by `page.tsx` when `profile.key === 'vilnius'`), `VilniusHero`, `VilniusAbout`, `VilniusServices` (price table from the admin's `services`), `VilniusHowToBook`, `VilniusFaq`, `VilniusLocation` + `MapEmbed` (click-to-load Google map). Images in `public/images/vilnius/` | — |
 | `ReviewsSection` | Homepage "Atsiliepimai" — one column per active Specialistas (3 newest + count, "Visi N →" when > 3, write button), one-line disclosure link; async Server Component, rendered only under `profile.reviews` | none |
 | `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day, phone CTA when none | `services`, `preselectedSlug?`, `phone` |
 | `BookingActions` | Payload admin `AfterFields` — confirm/reject/cancel buttons | rendered via `admin.components.edit.AfterFields` in `Bookings` collection |
@@ -154,7 +154,7 @@ Pages use `export const dynamic = 'force-dynamic'` where data must reflect Paylo
 
 - **AuditLog**: `access.create/update/delete` return `false` — written programmatically only.
 
-- **Seed pattern**: `onInit` in `payload.config.ts` seeds users (if 0), ClinicSettings (if no `clinicName`), Services (if 0). Idempotent.
+- **Seed pattern**: `onInit` in `payload.config.ts` seeds users (if 0), ClinicSettings (if no `clinicName`), Services (if 0; never overwritten after that, the admin owns prices). Idempotent.
 
 - **Dev container**: PostgreSQL runs inside the container. `DATABASE_URI` and `PAYLOAD_SECRET` injected via `devcontainer.json` `remoteEnv`. No `.env` needed on host.
 

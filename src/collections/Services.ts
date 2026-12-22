@@ -4,11 +4,13 @@ import { resolveProfile } from '../lib/profile'
 // Per-clinic profile, resolved once at module load (same pattern as Bookings).
 const profile = resolveProfile()
 
-// The "nuo", price/duration range, price note and order fields feed only the Vilnius
-// homepage price table (`VilniusServices`). Šiauliai's table is its own
-// per-specialist catalog in code, so there they would do nothing: hidden, not
-// removed, so both clinics keep one schema (same as `excludedServices`).
+// Both price lists read their prices from here. The duration range and order feed
+// only the Vilnius table (Šiauliai's list has no durations and its order is laid
+// out in `services-catalog.ts`), and Veneta's price exists only in Šiauliai. Where
+// a field would do nothing it is hidden, not removed, so both clinics keep one
+// schema (same as `excludedServices`).
 const hiddenOffVilnius = profile.key !== 'vilnius'
+const hiddenOffSiauliai = profile.key !== 'siauliai'
 
 /** "To" must be above "from" when set; empty means a single value. */
 function aboveFrom(fromField: 'price' | 'duration', message: string) {
@@ -57,12 +59,21 @@ export const Services: CollectionConfig = {
       },
     },
     {
+      name: 'priceVeneta',
+      type: 'number',
+      label: 'Kaina pas Venetą',
+      admin: {
+        hidden: hiddenOffSiauliai,
+        description:
+          'Pildyti tik jei Venetos ir Linos kainos skiriasi. Tada „Kaina“ yra Linos kaina (ji rodoma ir registracijos formoje), o kainoraštyje rodomos abi.',
+      },
+    },
+    {
       name: 'priceFrom',
       type: 'checkbox',
       defaultValue: false,
       label: 'Kaina „nuo“',
       admin: {
-        hidden: hiddenOffVilnius,
         description:
           'Pažymėjus kainoraštyje rodoma „nuo 60 €“. Netaikoma, jei įrašyta „Kaina iki“.',
       },
@@ -73,7 +84,6 @@ export const Services: CollectionConfig = {
       label: 'Kaina iki',
       validate: aboveFrom('price', 'Kaina „iki“ turi būti didesnė už kainą.'),
       admin: {
-        hidden: hiddenOffVilnius,
         description:
           'Neprivaloma. Užpildžius kainoraštyje rodoma „60–80 €“, palikus tuščią – „60 €“.',
       },
@@ -83,9 +93,8 @@ export const Services: CollectionConfig = {
       type: 'text',
       label: 'Pastaba po kainos',
       admin: {
-        hidden: hiddenOffVilnius,
         description:
-          'Neprivaloma, rodoma po kaina smulkesniu šriftu, pvz. „už nagą“ arba „antras nagas +30 €“.',
+          'Neprivaloma, rodoma prie kainos, pvz. „už nagą“ arba „antras nagas +30 €“.',
       },
     },
     {
