@@ -234,7 +234,7 @@ export default function OrderForm({ amounts, covers, validUntil, clinicEmail }: 
         {fieldError('acceptTerms')}
         <p className={form.hint}>
           Kaip naudojame duomenis, rašoma{' '}
-          <a href="/privatumo-politika/" target="_blank" rel="noopener">
+          <a href="/privatumo-politika#dovanu-kuponai" target="_blank" rel="noopener">
             privatumo politikoje
           </a>
           .
