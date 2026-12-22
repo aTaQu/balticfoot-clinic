@@ -1,4 +1,4 @@
-import type { CollectionConfig } from 'payload'
+import type { CollectionConfig, PayloadRequest } from 'payload'
 import { resolveProfile } from '../lib/profile'
 import { adminOnly } from '../lib/access'
 import { formatDateLT } from '../lib/format'
@@ -8,6 +8,7 @@ import {
   resolveStaffStatus,
   shouldSendPatientConfirmation,
 } from '../lib/manualBooking'
+import { defaultBookingPractitioner, validateBookingPractitioner } from '../lib/bookingPractitioner'
 
 // Per-clinic profile, resolved once at module load (map #14 / ticket #15).
 // The `practitioner` relation below is a shared, nullable column (#15): its DB
@@ -42,9 +43,10 @@ export const Bookings: CollectionConfig = {
       required: true,
       label: 'Paslauga',
     },
-    // Vilnius-only: which practitioner the booking is for. Optional/nullable
-    // (#15 invariant) — null on every Šiauliai row. Registered only under
-    // `multiPractitioner`, so Šiauliai's Bookings config is unchanged.
+    // Vilnius-only: which practitioner the booking is for. The column is
+    // nullable (#15 invariant) — null on every Šiauliai row — but the form
+    // requires it (#18), see `lib/bookingPractitioner.ts`. Registered only
+    // under `multiPractitioner`, so Šiauliai's Bookings config is unchanged.
     ...(profile.multiPractitioner
       ? [
           {
@@ -57,6 +59,15 @@ export const Bookings: CollectionConfig = {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
             relationTo: 'practitioners' as any,
             label: 'Specialistas',
+            filterOptions: { active: { equals: true } },
+            defaultValue: ({ req }: { req: PayloadRequest }) => defaultBookingPractitioner(req),
+            validate: (
+              value: unknown,
+              { operation, req }: { operation?: string; req: PayloadRequest },
+            ) => validateBookingPractitioner(value, { operation, hasUser: Boolean(req.user) }),
+            admin: {
+              description: 'Privaloma. Rezervacija užima šio specialisto laiką internetinėje registracijoje.',
+            },
           },
         ]
       : []),

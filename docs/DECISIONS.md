@@ -583,3 +583,12 @@ The widget offered and accepted times that had already passed today (08:00 at 12
 - **Started slots are left out, not marked unavailable**, because the wizard reads unavailable slots out as "užimta" (taken).
 - **Staff bookings still take any time.** They never go through `getAvailability`; a test covers it.
 - **A slot lost while filling in the form** (taken or started) now sends the visitor back to step 2 with a Lithuanian message and fresh times. Before, they saw the server's English error.
+
+## Vilnius manual booking requires a Specialistas — implemented 2026-12-22
+
+#18 decided that the Vilnius manual form requires the Specialistas and fills her in for a team of one, but T7 never built it. A test booking on the live site saved without one, and the public site kept offering its time: grafikas mode counts one Specialistas' bookings, so a booking without one blocks nobody.
+
+- **A field validator, not `required: true`.** `required` would make `practitioner_id` NOT NULL in the Vilnius schema, while the shared migrations keep it nullable (#15). No migration.
+- **Required on create and whenever a logged-in user saves.** Confirm, reject, cancel and reminders update without a user and are let through, so a booking whose Specialistas is missing can still be cancelled.
+- **Prefilled when exactly one Specialistas is active.** With several, staff must choose. The dropdown lists active ones only.
+- **Šiauliai is unchanged:** the field isn't registered there. The rules live in `src/lib/bookingPractitioner.ts`.
