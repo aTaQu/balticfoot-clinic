@@ -40,6 +40,9 @@ export interface ClinicSite {
   city: string
   /** What the clinic calls itself, in the two cases the email copy needs. */
   venue: { nominative: string; locative: string }
+  /** Opens section 1 of the privacy policy, before „adresu …“. Carries its own
+   *  „veikiantis/veikiantys“, which has to agree with the name. */
+  dataController: string
   /** Meta description of `/blog`. */
   blogDescription: string
   siteUrl: string
@@ -113,6 +116,7 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
       brandName: 'Baltic Foot',
       city: 'Šiauliai',
       venue: { nominative: 'podologijos klinika', locative: 'podologijos klinikoje' },
+      dataController: 'Baltic Foot podologijos kabinetai, veikiantys',
       blogDescription:
         'Patarimai pėdų sveikatai, procedūrų aprašymai ir naujienos iš Baltic Foot podologijos klinikos Šiauliuose.',
       // The live Šiauliai canonical domain (docs/current-phase.md, .env.example,
@@ -156,6 +160,7 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
       brandName: 'PODOTORIUM',
       city: 'Vilnius',
       venue: { nominative: 'podologijos centras', locative: 'podologijos centre' },
+      dataController: 'PODOTORIUM podologijos centras, veikiantis',
       blogDescription:
         'Patarimai pėdų sveikatai, procedūrų aprašymai ir naujienos iš PODOTORIUM podologijos centro Vilniuje.',
       siteUrl: 'https://www.podotorium.lt',

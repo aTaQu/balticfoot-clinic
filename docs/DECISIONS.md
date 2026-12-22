@@ -529,7 +529,7 @@ The Vilnius client reported Šiauliai text on `/blog`. The same leftovers were i
 - **New `ClinicSite` fields:** `brandName`, `city`, `venue` (nominative + locative, because the email copy needs both cases) and `blogDescription`. `brandName` is separate from `clinicName`, which carries the tagline on Vilnius ("PODOTORIUM - pėdų sanatorija") and would read badly in subject lines. Vilnius calls itself a "podologijos centras", as in the client's own copy.
 - **Šiauliai output is unchanged:** all ten emails rendered byte-for-byte the same as on `main`. `email.test.ts` checks that no Vilnius email contains "Baltic Foot" or "Šiauli", and the reverse for Šiauliai.
 - **"Blogas" is in the menu on both clinics** (David). A fourth item no longer fits below about 810 px, so the compact menu now starts at 860 px instead of 700 px. The open menu used to cover its own close button on both sites; it now sits under the nav bar.
-- **Still Šiauliai copy on Vilnius:** `/paslaugos/[slug]` and the privacy policy. They need new text, not a brand swap.
+- **Still Šiauliai copy on Vilnius:** `/paslaugos/[slug]` and the privacy policy. They need new text, not a brand swap. (Since 2026-12-22 the privacy policy names PODOTORIUM as the data controller, `site.dataController`, David's call.)
 
 ## Payload 3.97.0 and Next 16.4.6 — decided and implemented 2026-12-22
 
