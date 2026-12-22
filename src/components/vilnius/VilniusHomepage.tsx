@@ -101,6 +101,7 @@ export default async function VilniusHomepage({
           email={settings.email}
           address={settings.address}
           hoursDisplay={hoursDisplay}
+          hoursNote="Tik iš anksto užsiregistravus"
           mapUrl={mapUrl}
         />
         <VilniusLocation mapUrl={mapUrl} />

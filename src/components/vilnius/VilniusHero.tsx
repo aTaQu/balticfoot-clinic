@@ -30,7 +30,7 @@ export default function VilniusHero({ phone }: { phone: string }) {
               </p>
             </div>
 
-            <div className={`${styles.heroActions} ${styles.heroEnter} ${styles.heroEnterDelay3}`}>
+            <div className={`${styles.heroActions} ${styles.heroEnter} ${styles.heroEnterDelay3}`} style={{ marginBottom: '1rem' }}>
               <a href="#registracija" className="btn btn-primary">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <rect x="3" y="4" width="18" height="18" rx="2" ry="2" />
@@ -44,6 +44,10 @@ export default function VilniusHero({ phone }: { phone: string }) {
                 Paslaugos ir kainos
               </a>
             </div>
+
+            <p className={`${styles.heroEnter} ${styles.heroEnterDelay3}`} style={{ fontSize: '0.875rem', color: 'var(--stone)' }}>
+              Procedūros atliekamos tik iš anksto užsiregistravus.
+            </p>
 
             <div className={`${styles.heroEnter} ${styles.heroEnterDelay4}`} style={{ marginTop: '1.75rem' }}>
               <a href={`tel:${phone.replace(/\s/g, '')}`} className={styles.heroPhone}>

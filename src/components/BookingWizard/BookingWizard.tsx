@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { clinicNow } from '@/lib/clinicTime'
 import { formatDate, LT_MONTHS } from '@/lib/constants'
 import { formatDuration } from '@/lib/format'
+import { formatPriceLabel } from '@/lib/servicePriceLabels'
 import type { Service } from '../../../payload-types'
 import styles from './BookingWizard.module.css'
 
@@ -395,7 +396,7 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                             </div>
                             <div className={styles.svcOptionMeta}>
                               <span>{formatDuration(svc.duration)}</span>
-                              <span>{svc.price} €</span>
+                              <span>{formatPriceLabel(svc).amount}</span>
                             </div>
                           </div>
                         )

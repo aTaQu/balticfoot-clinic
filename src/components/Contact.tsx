@@ -17,11 +17,13 @@ interface ContactProps {
   email: string
   address: string
   hoursDisplay: string
+  /** Small line under the opening hours; omitted on Šiauliai. */
+  hoursNote?: string
   /** "Atidaryti žemėlapyje" target — the clinic profile's `site.mapUrl`. */
   mapUrl: string
 }
 
-export default function Contact({ phone, email, address, hoursDisplay, mapUrl }: ContactProps) {
+export default function Contact({ phone, email, address, hoursDisplay, hoursNote, mapUrl }: ContactProps) {
   const [form, setForm] = useState<FormState>(INITIAL);
   const [errors, setErrors] = useState<Set<string>>(new Set());
   const [submitted, setSubmitted] = useState(false);
@@ -140,6 +142,7 @@ export default function Contact({ phone, email, address, hoursDisplay, mapUrl }:
                 <div>
                   <div className={styles.contactDetailLabel}>Darbo laikas</div>
                   <div className={styles.contactDetailValue} style={{ whiteSpace: 'pre-line' }}>{hoursDisplay}</div>
+                  {hoursNote ? <div className={styles.contactDetailNote}>{hoursNote}</div> : null}
                 </div>
               </div>
             </div>

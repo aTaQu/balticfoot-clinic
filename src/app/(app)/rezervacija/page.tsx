@@ -41,6 +41,7 @@ type Props = { searchParams: Promise<{ service?: string }> }
 
 export default async function RezervacijaPage({ searchParams }: Props) {
   const { service: serviceSlug } = await searchParams
+  const profile = resolveProfile()
 
   const payload = await getPayload({ config: configPromise })
 
@@ -48,7 +49,9 @@ export default async function RezervacijaPage({ searchParams }: Props) {
     payload.find({
       collection: 'services',
       where: { active: { equals: true } },
-      sort: 'name',
+      // Vilnius: the admin's price-list order, as on its homepage. Šiauliai's
+      // `order` is hidden in the admin, so it stays alphabetical.
+      sort: profile.key === 'vilnius' ? ['order', 'name'] : 'name',
       limit: 200,
     }),
     payload.findGlobal({ slug: 'clinic-settings' }) as Promise<ClinicSetting>,
@@ -62,7 +65,6 @@ export default async function RezervacijaPage({ searchParams }: Props) {
   //   practitioner concept.
   // - grafikas (Vilnius): auto-select the launch team-of-one practitioner and
   //   show only the services they offer (opt-out set, ticket #17).
-  const profile = resolveProfile()
   let services: Service[]
   let practitionerId: string | number | null = null
 
