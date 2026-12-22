@@ -4,6 +4,7 @@ import {
 } from '@react-email/components'
 import type { ReviewPublishedEmailData } from '../types'
 import { emailStyles as s } from '../styles'
+import { resolveProfile } from '../../profile'
 
 /**
  * Receipt to the reviewer (R5 #50; decisions #41): confirms publication and
@@ -14,13 +15,14 @@ import { emailStyles as s } from '../styles'
 export function ReviewPublishedEmail({
   reviewerFirstName, practitionerName, text, withdrawalUrl, clinicEmail,
 }: ReviewPublishedEmailData) {
+  const { site } = resolveProfile()
   return (
     <Html lang="lt">
       <Head />
-      <Preview>Jūsų atsiliepimas paskelbtas — Baltic Foot</Preview>
+      <Preview>{`Jūsų atsiliepimas paskelbtas — ${site.brandName}`}</Preview>
       <Body style={s.body}>
         <Container style={s.container}>
-          <Heading style={s.heading}>Baltic Foot</Heading>
+          <Heading style={s.heading}>{site.brandName}</Heading>
           <Hr style={s.hr} />
           <Section>
             <Text style={s.text}>Sveiki, {reviewerFirstName},</Text>
@@ -48,7 +50,7 @@ export function ReviewPublishedEmail({
             </Text>
           </Section>
           <Hr style={s.hr} />
-          <Text style={s.footer}>Baltic Foot podologijos klinika</Text>
+          <Text style={s.footer}>{`${site.brandName} ${site.venue.nominative}`}</Text>
         </Container>
       </Body>
     </Html>

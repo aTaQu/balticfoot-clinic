@@ -4,15 +4,17 @@ import {
 } from '@react-email/components'
 import type { BookingEmailData } from '../types'
 import { emailStyles as s } from '../styles'
+import { resolveProfile } from '../../profile'
 
 export function BookingReceivedEmail({ patientName, serviceName, date, time, clinicPhone }: BookingEmailData) {
+  const { site } = resolveProfile()
   return (
     <Html lang="lt">
       <Head />
-      <Preview>Jūsų vizito užklausa gauta — Baltic Foot</Preview>
+      <Preview>{`Jūsų vizito užklausa gauta — ${site.brandName}`}</Preview>
       <Body style={s.body}>
         <Container style={s.container}>
-          <Heading style={s.heading}>Baltic Foot</Heading>
+          <Heading style={s.heading}>{site.brandName}</Heading>
           <Hr style={s.hr} />
           <Section>
             <Text style={s.text}>Sveiki, {patientName},</Text>
@@ -31,7 +33,7 @@ export function BookingReceivedEmail({ patientName, serviceName, date, time, cli
             </Text>
           </Section>
           <Hr style={s.hr} />
-          <Text style={s.footer}>Baltic Foot podologijos klinika · Šiauliai</Text>
+          <Text style={s.footer}>{`${site.brandName} ${site.venue.nominative} · ${site.city}`}</Text>
         </Container>
       </Body>
     </Html>

@@ -9,17 +9,22 @@ import Image from 'next/image'
 import styles from './Blog.module.css'
 import { formatDateLT } from '@/lib/format'
 import { SITE_URL } from '@/lib/constants'
+import { resolveProfile } from '@/lib/profile'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Blogas — Baltic Foot',
-  description:
-    'Patarimai pėdų sveikatai, procedūrų aprašymai ir naujienos iš Baltic Foot podologijos klinikos Šiauliuose.',
-  alternates: { canonical: `${SITE_URL}/blog` },
+// Per clinic, so it must run at request time (CLINIC_PROFILE is runtime-only).
+export function generateMetadata(): Metadata {
+  const { site } = resolveProfile()
+  return {
+    title: `Blogas — ${site.brandName}`,
+    description: site.blogDescription,
+    alternates: { canonical: `${SITE_URL}/blog` },
+  }
 }
 
 export default async function BlogPage() {
+  const { site } = resolveProfile()
   const payload = await getPayload({ config: configPromise })
 
   const [result, settings] = await Promise.all([
@@ -41,7 +46,7 @@ export default async function BlogPage() {
       <main>
         <section className={styles.hero}>
           <div className="container">
-            <div className="section-label">Baltic Foot · Šiauliai</div>
+            <div className="section-label">{`${site.brandName} · ${site.city}`}</div>
             <h1 className={styles.h1}>Blogas</h1>
             <p className={styles.lead}>Patarimai pėdų sveikatai ir procedūrų aprašymai.</p>
           </div>

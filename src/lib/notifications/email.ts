@@ -12,18 +12,18 @@ import { NewReviewAlertEmail } from './templates/NewReviewAlertEmail'
 import { ReviewPublishedEmail } from './templates/ReviewPublishedEmail'
 import { resolveProfile } from '../profile'
 
-const SUBJECTS: Record<EmailTemplate, string> = {
-  'booking-received':         'Vizito užklausa gauta — Baltic Foot',
-  'booking-confirmed':        'Vizitas patvirtintas — Baltic Foot',
-  'booking-rejected':         'Dėl jūsų vizito užklausos — Baltic Foot',
-  'booking-cancelled':        'Jūsų vizitas atšauktas — Baltic Foot',
-  'booking-reminder':         'Primename apie rytojaus vizitą — Baltic Foot',
+const subjects = (brand: string): Record<EmailTemplate, string> => ({
+  'booking-received':         `Vizito užklausa gauta — ${brand}`,
+  'booking-confirmed':        `Vizitas patvirtintas — ${brand}`,
+  'booking-rejected':         `Dėl jūsų vizito užklausos — ${brand}`,
+  'booking-cancelled':        `Jūsų vizitas atšauktas — ${brand}`,
+  'booking-reminder':         `Primename apie rytojaus vizitą — ${brand}`,
   'new-booking-alert':        'Nauja vizito užklausa',
   'booking-cancelled-alert':  'Vizitas atšauktas',
-  'contact-enquiry-alert':    'Nauja žinutė — Baltic Foot kontaktų forma',
-  'new-review-alert':         'Naujas atsiliepimas — Baltic Foot',
-  'review-published':         'Jūsų atsiliepimas paskelbtas — Baltic Foot',
-}
+  'contact-enquiry-alert':    `Nauja žinutė — ${brand} kontaktų forma`,
+  'new-review-alert':         `Naujas atsiliepimas — ${brand}`,
+  'review-published':         `Jūsų atsiliepimas paskelbtas — ${brand}`,
+})
 
 // Each template function is typed to its own data shape; callers pass the correct
 // data type via the EmailData union — the registry avoids per-case type assertions.
@@ -60,7 +60,7 @@ export async function sendEmail(
       body: JSON.stringify({
         sender: { name: site.clinicName, email: site.senderEmail },
         to: [{ email: to }],
-        subject: SUBJECTS[template],
+        subject: subjects(site.brandName)[template],
         htmlContent: html,
       }),
     })

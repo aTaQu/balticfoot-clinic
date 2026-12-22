@@ -58,6 +58,7 @@ export default function NavigationClient({ wordmark }: NavigationClientProps) {
             <ul className={styles.navLinks} role="list">
               <li><Link href="/#paslaugos">Paslaugos</Link></li>
               <li><Link href="/#apie">Apie mus</Link></li>
+              <li><Link href="/blog">Blogas</Link></li>
               <li><Link href="/#kontaktai">Kontaktai</Link></li>
             </ul>
 
@@ -89,6 +90,7 @@ export default function NavigationClient({ wordmark }: NavigationClientProps) {
       >
         <Link href="/#paslaugos" onClick={closeMenu}>Paslaugos</Link>
         <Link href="/#apie" onClick={closeMenu}>Apie mus</Link>
+        <Link href="/blog" onClick={closeMenu}>Blogas</Link>
         <Link href="/#kontaktai" onClick={closeMenu}>Kontaktai</Link>
         <Link href="/rezervacija/" className={`btn btn-primary ${styles.navMobileCta}`} onClick={closeMenu}>
           Registruotis vizitui

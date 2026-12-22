@@ -4,6 +4,7 @@ import {
 } from '@react-email/components'
 import type { NewReviewAlertEmailData } from '../types'
 import { emailStyles as s } from '../styles'
+import { resolveProfile } from '../../profile'
 
 /**
  * Owner alert for a newly published review (#40): the tripwire that lets staff
@@ -13,13 +14,14 @@ import { emailStyles as s } from '../styles'
 export function NewReviewAlertEmail({
   practitionerName, reviewerName, text, adminUrl,
 }: NewReviewAlertEmailData) {
+  const { site } = resolveProfile()
   return (
     <Html lang="lt">
       <Head />
       <Preview>Naujas atsiliepimas apie {practitionerName}</Preview>
       <Body style={s.body}>
         <Container style={s.container}>
-          <Heading style={s.headingMd}>Baltic Foot — naujas atsiliepimas</Heading>
+          <Heading style={s.headingMd}>{`${site.brandName} — naujas atsiliepimas`}</Heading>
           <Hr style={s.hr} />
           <Section>
             <Text style={s.text}>
@@ -38,7 +40,7 @@ export function NewReviewAlertEmail({
             </Text>
           </Section>
           <Hr style={s.hr} />
-          <Text style={s.footer}>Baltic Foot administracija</Text>
+          <Text style={s.footer}>{`${site.brandName} administracija`}</Text>
         </Container>
       </Body>
     </Html>

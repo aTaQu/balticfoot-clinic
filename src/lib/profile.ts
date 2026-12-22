@@ -33,6 +33,15 @@ export type SeedFn = (payload: Payload) => Promise<void>
 /** Per-clinic identity / advertising defaults. */
 export interface ClinicSite {
   clinicName: string
+  /** Short brand used in patient emails and page titles (`clinicName` can carry
+   *  a tagline, e.g. "PODOTORIUM - pėdų sanatorija"). */
+  brandName: string
+  /** City, nominative ("Šiauliai"). */
+  city: string
+  /** What the clinic calls itself, in the two cases the email copy needs. */
+  venue: { nominative: string; locative: string }
+  /** Meta description of `/blog`. */
+  blogDescription: string
   siteUrl: string
   /** Advertised contact phone (footer "our hours" / marketing copy). */
   advertisedPhone: string
@@ -95,6 +104,11 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     seed: siauliaiSeed,
     site: {
       clinicName: 'Baltic Foot',
+      brandName: 'Baltic Foot',
+      city: 'Šiauliai',
+      venue: { nominative: 'podologijos klinika', locative: 'podologijos klinikoje' },
+      blogDescription:
+        'Patarimai pėdų sveikatai, procedūrų aprašymai ir naujienos iš Baltic Foot podologijos klinikos Šiauliuose.',
       // The live Šiauliai canonical domain (docs/current-phase.md, .env.example,
       // the Resend sender, the seeds). NOT the "balticfoot.lt" brand name — that
       // was never the live domain, and SITE_URL falling back here must reproduce
@@ -128,6 +142,11 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
       // The client's content doc (2026-12-08): the Vilnius centre is branded
       // PODOTORIUM, a Baltic Foot centre. Copy below is the doc's, verbatim.
       clinicName: 'PODOTORIUM - pėdų sanatorija',
+      brandName: 'PODOTORIUM',
+      city: 'Vilnius',
+      venue: { nominative: 'podologijos centras', locative: 'podologijos centre' },
+      blogDescription:
+        'Patarimai pėdų sveikatai, procedūrų aprašymai ir naujienos iš PODOTORIUM podologijos centro Vilniuje.',
       siteUrl: 'https://www.podotorium.lt',
       advertisedPhone: '+370 645 68691',
       senderEmail: 'info@podologija-vilnius.lt',

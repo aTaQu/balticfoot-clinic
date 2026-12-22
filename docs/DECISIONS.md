@@ -521,3 +521,12 @@ Closes the "Known, not fixed" item above: Šiauliai's price list was printed fro
 - **`/paslaugos/[slug]` prints the DB price on both clinics.** It used to print Šiauliai's code prices and "only Veneta, by phone" on Vilnius pages with the same slug; the phone-only note is now Šiauliai-only.
 - **Migration `20261222_120000.ts`** adds only the nullable column. After a simulated deploy on the live data shape, the rendered price list was identical to the live site's.
 - **Still in code:** the SEO description of `/paslaugos/medicininis-pedikiuras` names a price ("Kaina nuo 70 €", corrected from 40 € on 2026-12-22). It doesn't follow the admin, so it needs a code edit if Lina's price changes.
+
+## Per-clinic brand in the blog and all emails, "Blogas" in the menu — implemented 2026-12-22
+
+The Vilnius client reported Šiauliai text on `/blog`. The same leftovers were in every email template, so Vilnius patients got "Baltic Foot podologijos klinika · Šiauliai" in their booking emails.
+
+- **New `ClinicSite` fields:** `brandName`, `city`, `venue` (nominative + locative, because the email copy needs both cases) and `blogDescription`. `brandName` is separate from `clinicName`, which carries the tagline on Vilnius ("PODOTORIUM - pėdų sanatorija") and would read badly in subject lines. Vilnius calls itself a "podologijos centras", as in the client's own copy.
+- **Šiauliai output is unchanged:** all ten emails rendered byte-for-byte the same as on `main`. `email.test.ts` checks that no Vilnius email contains "Baltic Foot" or "Šiauli", and the reverse for Šiauliai.
+- **"Blogas" is in the menu on both clinics** (David). A fourth item no longer fits below about 810 px, so the compact menu now starts at 860 px instead of 700 px. The open menu used to cover its own close button on both sites; it now sits under the nav bar.
+- **Still Šiauliai copy on Vilnius:** `/paslaugos/[slug]` and the privacy policy. They need new text, not a brand swap.
