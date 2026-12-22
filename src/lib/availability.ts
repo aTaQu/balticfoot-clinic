@@ -1,4 +1,5 @@
 import type { Payload } from 'payload'
+import { isUpcoming } from './clinicTime'
 import { parseTimeToMinutes } from './time'
 import { resolveProfile, type ClinicProfile } from './profile'
 
@@ -45,8 +46,13 @@ type WindowLike = { startTime?: string | null; endTime?: string | null }
  * `getAvailability` (one date) and `getAvailableDates` (range), and by BOTH
  * schedule modes — the two-mode engine differs only in how the open windows
  * for a day are resolved, never in how slots are cut from them.
+ *
+ * Slots that have already started (clinic time) are left out rather than flagged
+ * unavailable, which the wizard would announce as "užimta" (taken).
  */
 function computeDaySlots(
+  date: string,
+  now: Date,
   windows: WindowLike[],
   occupied: [number, number][],
   duration: number,
@@ -60,9 +66,11 @@ function computeDaySlots(
     // Snap the first candidate up to the clock grid (multiples of the interval).
     const first = Math.ceil(winStart / slotInterval) * slotInterval
     for (let start = first; start + duration <= winEnd; start += slotInterval) {
+      const time = minutesToTime(start)
+      if (!isUpcoming(date, time, now)) continue
       const end = start + duration
       const available = !occupied.some(([os, oe]) => overlaps(start, end, os, oe))
-      slots.push({ time: minutesToTime(start), available })
+      slots.push({ time, available })
     }
   }
   slots.sort((a, b) => a.time.localeCompare(b.time))
@@ -354,6 +362,7 @@ export async function getAvailability(
   // materialises per practitioner. `practitionerId` applies only to grafikas.
   profile: ClinicProfile = resolveProfile(),
   practitionerId: PractitionerId | null = null,
+  now: Date = new Date(),
 ): Promise<AvailabilityResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date).getTime())) {
     return { error: 'Invalid date format. Use YYYY-MM-DD.', status: 400 }
@@ -388,12 +397,13 @@ export async function getAvailability(
 
   const windows = windowsByDate.get(date) ?? []
   const occupied = occupiedByDate.get(date) ?? []
-  return { slots: computeDaySlots(windows, occupied, duration, slotInterval) }
+  return { slots: computeDaySlots(date, now, windows, occupied, duration, slotInterval) }
 }
 
 /**
  * Which dates in `[from, from + days)` have at least one *free* slot for the
- * service — i.e. an open window with a slot no booking has taken. Powers the
+ * service — i.e. an open window with a slot that hasn't started yet and that no
+ * booking has taken. Powers the
  * booking calendar (enable/accent only bookable days). Batches the whole range
  * into a bounded set of queries and computes per date in memory (two queries in
  * windows mode; ~four range queries in grafikas mode).
@@ -405,6 +415,7 @@ export async function getAvailableDates(
   serviceSlug: string,
   profile: ClinicProfile = resolveProfile(),
   practitionerId: PractitionerId | null = null,
+  now: Date = new Date(),
 ): Promise<AvailableDatesResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || isNaN(new Date(from).getTime())) {
     return { error: 'Invalid date format. Use YYYY-MM-DD.', status: 400 }
@@ -435,7 +446,7 @@ export async function getAvailableDates(
   const dates: string[] = []
   for (const [date, windows] of windowsByDate) {
     const occupied = occupiedByDate.get(date) ?? []
-    if (computeDaySlots(windows, occupied, duration, slotInterval).some((s) => s.available)) {
+    if (computeDaySlots(date, now, windows, occupied, duration, slotInterval).some((s) => s.available)) {
       dates.push(date)
     }
   }

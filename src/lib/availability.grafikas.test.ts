@@ -1,11 +1,15 @@
 import { describe, it, expect } from 'vitest'
+import type { Payload } from 'payload'
 import {
+  getAvailability,
+  getAvailableDates,
   weekdayOf,
   materialiseDayWindows,
   type ScheduleBand,
   type OneOffWindow,
   type TimeOffRow,
 } from './availability'
+import { profiles } from './profile'
 
 /**
  * Grafikas-mode (Vilnius) availability is computed by a PURE materialisation
@@ -155,5 +159,37 @@ describe('materialiseDayWindows — time off (Nedarbo laikas) always wins', () =
     expect(materialiseDayWindows(TUE, [band(['tuesday'], '09:00', '17:00')], [], timeOff)).toEqual([
       { startTime: '09:00', endTime: '17:00' },
     ])
+  })
+})
+
+// The Vilnius read path end to end, over a stubbed Payload (the real one boots
+// siauliai only): started slots must be left out in grafikas mode too.
+describe('getAvailability / getAvailableDates in grafikas mode: times already passed', () => {
+  const docs: Record<string, unknown[]> = {
+    services: [{ slug: 'svc', duration: 60 }],
+    'practitioner-schedules': [band(['monday', 'tuesday'], '08:00', '12:00')],
+  }
+  const payload = {
+    find: async ({ collection }: { collection: string }) => {
+      const found = docs[collection] ?? []
+      return { docs: found, totalDocs: found.length }
+    },
+    findGlobal: async () => ({ slotIntervalMinutes: '60' }),
+  } as unknown as Payload
+
+  const run = async (now: Date) => {
+    const slots = await getAvailability(payload, MON, 'svc', profiles.vilnius, 1, now)
+    const dates = await getAvailableDates(payload, MON, 2, 'svc', profiles.vilnius, 1, now)
+    if ('error' in slots || 'error' in dates) throw new Error('unexpected error result')
+    return { slots: slots.slots.map((s) => s.time), dates: dates.dates }
+  }
+
+  it('offers only later times today', async () => {
+    // 07:15 UTC = 09:15 in Vilnius
+    expect(await run(new Date(`${MON}T07:15:00Z`))).toEqual({ slots: ['10:00', '11:00'], dates: [MON, TUE] })
+  })
+
+  it('drops today once its last slot has started', async () => {
+    expect(await run(new Date(`${MON}T09:00:00Z`))).toEqual({ slots: [], dates: [TUE] })
   })
 })

@@ -30,6 +30,7 @@ export async function createBooking(
   // re-check so the race guard runs under the same profile; no behavioural
   // branch is added, so `siauliai` (the default) is unchanged.
   profile: ClinicProfile = resolveProfile(),
+  now: Date = new Date(),
 ): Promise<CreateBookingResult> {
   const {
     serviceSlug, date, timeSlot,
@@ -52,6 +53,9 @@ export async function createBooking(
   const service = serviceResult.docs[0]
 
   // --- Re-check availability (race condition guard) ---
+  // Also what refuses a time that has already passed: getAvailability leaves
+  // started slots out. Staff bookings don't come through here, so they still
+  // take any time.
   // In grafikas mode the re-check must target the same practitioner, so the
   // guard runs against that practitioner's own schedule and bookings.
   const availability = await getAvailability(
@@ -60,6 +64,7 @@ export async function createBooking(
     serviceSlug,
     profile,
     practitioner ?? null,
+    now,
   )
   if ('error' in availability) {
     return { error: availability.error, status: availability.status as 400 | 404 }

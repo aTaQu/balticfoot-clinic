@@ -118,7 +118,7 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 | `Gallery` | Photo gallery | `items?` (defaults to the Šiauliai photos) |
 | `vilnius/*` | **Vilnius (PODOTORIUM) homepage only** — `VilniusHomepage` (composition, rendered by `page.tsx` when `profile.key === 'vilnius'`), `VilniusHero`, `VilniusAbout`, `VilniusServices` (price table from the admin's `services`), `VilniusHowToBook`, `VilniusFaq`, `VilniusLocation` + `MapEmbed` (click-to-load Google map). Images in `public/images/vilnius/` | — |
 | `ReviewsSection` | Homepage "Atsiliepimai" — one column per active Specialistas (3 newest + count, "Visi N →" when > 3, write button), one-line disclosure link; async Server Component, rendered only under `profile.reviews` | none |
-| `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day, phone CTA when none | `services`, `preselectedSlug?`, `phone` |
+| `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day (today included while it has later times), phone CTA when none; a 409 on submit returns to step 2 with fresh times | `services`, `preselectedSlug?`, `phone` |
 | `BookingActions` | Payload admin `AfterFields` — confirm/reject/cancel buttons | rendered via `admin.components.edit.AfterFields` in `Bookings` collection |
 | `ReviewActions` | Payload admin — Pašalinti (required ground select + optional note; the *Autoriaus atšaukimas* ground erases at once, with a confirm and no note) / Grąžinti (only within 30 days) / on a `removed` review, "Ištrinti dabar (autoriaus atšaukimas)"; hidden for non-admins and on reviews about the user's own Specialistas | `ui` field `reviewActions` in `Reviews` collection |
 | `WeekSchedule` | Payload admin `AfterDashboard` — 7-day widget: open windows (blue) + confirmed bookings (green); empty days show **Uždaryta** | registered via `admin.components.afterDashboard` in `payload.config.ts` |
@@ -178,24 +178,30 @@ formatDuration(minutes: number): string      // 90 → "1,5 val."
 formatMonthYearLT(input: string | Date): string // "2026-12-14" / ISO timestamp (read in Europe/Vilnius) → "2026 m. gruodis"
 ```
 
+### `src/lib/clinicTime.ts` (pure, also used by the wizard)
+```ts
+clinicNow(now?: Date): { date: string, minutes: number }        // Europe/Vilnius wall clock
+isUpcoming(date: string, time: string, now?: Date): boolean     // false once the slot has started
+```
+
 ### `src/lib/availability.ts`
 ```ts
-getAvailability(payload, date: string, serviceSlug: string): Promise<AvailabilityResult>
+getAvailability(payload, date: string, serviceSlug: string, profile?, practitionerId?, now?: Date): Promise<AvailabilityResult>
 // AvailabilityResult = { slots: { time: string, available: boolean }[] } | { error: string, status: 400|404 }
 ```
-Algorithm (**default-closed**): bookable slots come ONLY from open windows (`availability-windows`). For each window, candidate starts snap to the clock grid (multiples of `slotIntervalMinutes`); a slot is emitted when `[slot, slot+duration)` fits fully inside the window and overlaps no PENDING/CONFIRMED booking. No windows on a date → no slots. `workingHours`/`openDays` no longer gate availability.
+Algorithm (**default-closed**): bookable slots come ONLY from open windows (`availability-windows`). For each window, candidate starts snap to the clock grid (multiples of `slotIntervalMinutes`); a slot is emitted when `[slot, slot+duration)` fits fully inside the window and overlaps no PENDING/CONFIRMED booking. Slots that have already started (clinic time) are left out, in both schedule modes. No windows on a date → no slots. `workingHours`/`openDays` no longer gate availability.
 ```ts
-getAvailableDates(payload, from: string, days: number, serviceSlug: string): Promise<AvailableDatesResult>
+getAvailableDates(payload, from: string, days: number, serviceSlug: string, profile?, practitionerId?, now?: Date): Promise<AvailableDatesResult>
 // AvailableDatesResult = { dates: string[] } | { error: string, status: 400|404 }
 ```
 Returns the dates in `[from, from+days)` that have ≥1 **free** slot for the service (batched — 2 queries, computed in memory; shares `computeDaySlots` with `getAvailability`). Powers the booking calendar: enable/accent only bookable days and auto-jump to the next open one.
 
 ### `src/lib/bookings.ts`
 ```ts
-createBooking(payload, input: CreateBookingInput): Promise<CreateBookingResult>
+createBooking(payload, input: CreateBookingInput, profile?, now?: Date): Promise<CreateBookingResult>
 // CreateBookingResult = { booking: { id, date, timeSlot, serviceName } } | { error: string, status: 400|404|409 }
 ```
-Validates → re-checks availability (race guard) → creates `pending` booking → fire-and-forget notifications.
+Validates → re-checks availability (409 if the slot is taken or has started) → creates `pending` booking → fire-and-forget notifications.
 
 ### `src/lib/reviewRules.ts` (pure — shared by the review form and `submitReview`)
 ```ts

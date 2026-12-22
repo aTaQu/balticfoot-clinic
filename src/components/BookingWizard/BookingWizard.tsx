@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { clinicNow } from '@/lib/clinicTime'
 import { formatDate, LT_MONTHS } from '@/lib/constants'
 import { formatDuration } from '@/lib/format'
 import type { Service } from '../../../payload-types'
@@ -65,10 +66,10 @@ type CalDay =
   | { type: 'empty'; key: string }
   | { type: 'day'; key: string; d: number; date: Date; disabled: boolean; isAvailable: boolean; isToday: boolean; isSelected: boolean }
 
+/** The clinic's today (Europe/Vilnius), not the visitor's, as a local midnight. */
 function getTodayDate(): Date {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  return d
+  const [y, m, d] = clinicNow().date.split('-').map(Number)
+  return new Date(y, m - 1, d)
 }
 
 function toISODate(d: Date): string {
@@ -101,12 +102,14 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
   const [gdprError, setGdprError] = useState(false)
   const [slots, setSlots] = useState<{ time: string; available: boolean }[]>([])
   const [slotsLoading, setSlotsLoading] = useState(false)
+  // Bumped to refetch the day's slots when the server refuses the chosen one.
+  const [slotsRefresh, setSlotsRefresh] = useState(0)
   const [availableDates, setAvailableDates] = useState<Set<string>>(new Set())
   const [datesLoading, setDatesLoading] = useState(false)
 
   const todayDate = useRef<Date>(getTodayDate()).current
-  const [calYear, setCalYear] = useState(() => new Date().getFullYear())
-  const [calMonth, setCalMonth] = useState(() => new Date().getMonth())
+  const [calYear, setCalYear] = useState(() => todayDate.getFullYear())
+  const [calMonth, setCalMonth] = useState(() => todayDate.getMonth())
   const wizardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -134,7 +137,7 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
       })
       .catch(() => setSlots([]))
       .finally(() => setSlotsLoading(false))
-  }, [state.date, state.service, practitionerId])
+  }, [state.date, state.service, practitionerId, slotsRefresh])
 
   // Default-closed: fetch which upcoming dates actually have a free slot for the
   // chosen service, then jump the calendar to (and preselect) the next open day.
@@ -239,6 +242,13 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
           ...(practitionerId != null ? { practitioner: practitionerId } : {}),
         }),
       })
+      if (res.status === 409) {
+        // Someone took the slot, or it started while the form was being filled in.
+        setSubmitError('Šis laikas nebegalimas. Pasirinkite kitą laiką.')
+        setSlotsRefresh((n) => n + 1)
+        setStep(2)
+        return
+      }
       if (!res.ok) {
         const err = await res.json() as { error?: string }
         setSubmitError(err.error ?? 'Įvyko klaida. Bandykite dar kartą.')
@@ -261,7 +271,10 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
     setCalMonth((m) => { if (m === 11) { setCalYear((y) => y + 1); return 0 } return m + 1 })
   }
   const pickDate = (date: Date) => setState((s) => ({ ...s, date }))
-  const pickTime = (slot: string) => setState((s) => ({ ...s, time: slot }))
+  const pickTime = (slot: string) => {
+    setSubmitError(null)
+    setState((s) => ({ ...s, time: slot }))
+  }
 
   const firstDow = new Date(calYear, calMonth, 1).getDay()
   const offset = (firstDow + 6) % 7
@@ -272,7 +285,7 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
     const date = new Date(calYear, calMonth, d)
     date.setHours(0, 0, 0, 0)
     const dateStr = toISODate(date)
-    const isPast = date <= todayDate
+    const isPast = date < todayDate
     const isAvailable = availableDates.has(dateStr)
     const isToday = date.getTime() === todayDate.getTime()
     const isSelected =
@@ -465,6 +478,11 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                       )}
                       <div className={styles.timeSection}>
                         <div className={styles.timeSectionLabel}>Laisvi laikai</div>
+                        {submitError && (
+                          <p role="alert" style={{ color: 'var(--terra)', marginBottom: '0.75rem', fontSize: '0.875rem' }}>
+                            {submitError}
+                          </p>
+                        )}
                         {!state.date ? (
                           <p className={styles.timePlaceholder}>Pirmiausia pasirinkite datą.</p>
                         ) : slotsLoading ? (

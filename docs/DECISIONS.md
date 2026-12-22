@@ -573,3 +573,13 @@ The public widget's route sat at `/api/bookings`, which is also Payload's REST e
 - **`/api/reviews` stays.** It has the same shape, but Payload denies create, update and delete on `reviews`, and the admin's list and edit views never call that URL.
 - **`routeShadowing.test.ts` guards it.** It reads the route files and every collection of both clinics, and fails on any route under a collection's URL. The `reviews` exception holds only while Payload denies every write there.
 - **Temporary redirect for pages opened before the deploy.** A rewrite in `next.config.ts` sends logged-out JSON requests for `/api/bookings` to the new route; without it, those visitors would get an error until they reload. The admin always has the session cookie, so it is never redirected. Remove it any time after 2027-01.
+
+## Online booking takes today's later times, never past ones — implemented 2026-12-22
+
+The widget offered and accepted times that had already passed today (08:00 at 12:21), on both clinics: nothing compared a slot with the clock. The calendar disabled today, but the wizard still preselected it.
+
+- **Same-day booking is allowed, with no minimum notice (David's call).** A slot is bookable until it starts. Rejected: starting from tomorrow (free slots later today could only be filled by phone) and a 2-hour notice. Accepted cost: a patient can book minutes ahead, before anyone has confirmed.
+- **The rule sits in the shared slot computer** (`isUpcoming` in `src/lib/clinicTime.ts`, called by `computeDaySlots`), so both schedule modes, both availability routes and `createBooking`'s re-check follow it. Always Europe/Vilnius, never the server's or the visitor's clock.
+- **Started slots are left out, not marked unavailable**, because the wizard reads unavailable slots out as "užimta" (taken).
+- **Staff bookings still take any time.** They never go through `getAvailability`; a test covers it.
+- **A slot lost while filling in the form** (taken or started) now sends the visitor back to step 2 with a Lithuanian message and fresh times. Before, they saw the server's English error.

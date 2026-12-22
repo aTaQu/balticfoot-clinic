@@ -163,3 +163,30 @@ describe('createBooking', () => {
     expect(found.patientEmail).toBe(VALID_INPUT.patientEmail)
   })
 })
+
+describe('createBooking: times that have already passed', () => {
+  // 2099-06 is summer: Vilnius = UTC+3, so 09:00 UTC is 12:00 at the clinic.
+  const NOON = new Date(`${MON}T09:00:00Z`)
+
+  it('refuses a slot that has started today and stores nothing', async () => {
+    await createWindow()
+    for (const timeSlot of ['09:00', '12:00']) {
+      const result = await createBooking(payload, { ...VALID_INPUT, timeSlot }, profiles.siauliai, NOON)
+      expect(result).toMatchObject({ status: 409 })
+    }
+    const stored = await payload.count({ collection: 'bookings', where: { date: { equals: MON } } })
+    expect(stored.totalDocs).toBe(0)
+  })
+
+  it('accepts a later slot the same day', async () => {
+    await createWindow()
+    const result = await createBooking(payload, { ...VALID_INPUT, timeSlot: '12:30' }, profiles.siauliai, NOON)
+    expect('error' in result).toBe(false)
+  })
+
+  it('refuses a past date', async () => {
+    await createWindow()
+    const nextDay = new Date(NOON.getTime() + 24 * 3600_000)
+    expect(await createBooking(payload, VALID_INPUT, profiles.siauliai, nextDay)).toMatchObject({ status: 409 })
+  })
+})
