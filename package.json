@@ -10,7 +10,8 @@
     "lint": "next lint",
     "generate:importmap": "payload generate:importmap",
     "generate:types": "payload generate:types",
-    "test": "DATABASE_URI=${DATABASE_URI} PAYLOAD_SECRET=${PAYLOAD_SECRET} RESEND_API_KEY=${RESEND_API_KEY:-test} SMSAPI_TOKEN=${SMSAPI_TOKEN:-test} vitest run"
+    "test": "DATABASE_URI=${DATABASE_URI} PAYLOAD_SECRET=${PAYLOAD_SECRET} RESEND_API_KEY=${RESEND_API_KEY:-test} SMSAPI_TOKEN=${SMSAPI_TOKEN:-test} vitest run",
+    "test:vilnius": "DATABASE_URI=${VILNIUS_TEST_DATABASE_URI:-postgresql://postgres@localhost:5432/podologija_vilnius_test} PAYLOAD_SECRET=${PAYLOAD_SECRET:-test} vitest run --config vitest.vilnius.config.ts"
   },
   "dependencies": {
     "@payloadcms/db-postgres": "^3.97.0",

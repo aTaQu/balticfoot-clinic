@@ -26,6 +26,7 @@ import { BookingOverlapWarning as BookingOverlapWarning_a80d5cdba84b5a8bb332f654
 import { BookingActionsAfterFields as BookingActionsAfterFields_08ab988ba1c1b2f06666672d8016ea16 } from '@/components/admin/BookingActions'
 import { ClientPicker as ClientPicker_7d1c0a2e3b4f5a6c8d9e0f1a2b3c4d5e } from '@/components/admin/ClientPicker'
 import { ReviewActionsAfterFields as ReviewActionsAfterFields_7d49ba020347320f1985b4c3026ed00f } from '@/components/admin/ReviewActions'
+import { GiftVoucherActions as GiftVoucherActions_44753e3e7bdc5350e5aebc7dbe25f93f } from '@/components/admin/GiftVoucherActions'
 import { WeekScheduleAfterDashboard as WeekScheduleAfterDashboard_6d34e7aba3170a209a484c2912f960d3 } from '@/components/admin/WeekSchedule'
 import { S3ClientUploadHandler as S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24 } from '@payloadcms/storage-s3/client'
 import { CollectionCards as CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1 } from '@payloadcms/next/rsc'
@@ -59,6 +60,7 @@ export const importMap = {
   "@/components/admin/BookingActions#BookingActionsAfterFields": BookingActionsAfterFields_08ab988ba1c1b2f06666672d8016ea16,
   "@/components/admin/ClientPicker#ClientPicker": ClientPicker_7d1c0a2e3b4f5a6c8d9e0f1a2b3c4d5e,
   "@/components/admin/ReviewActions#ReviewActionsAfterFields": ReviewActionsAfterFields_7d49ba020347320f1985b4c3026ed00f,
+  "@/components/admin/GiftVoucherActions#GiftVoucherActions": GiftVoucherActions_44753e3e7bdc5350e5aebc7dbe25f93f,
   "@/components/admin/WeekSchedule#WeekScheduleAfterDashboard": WeekScheduleAfterDashboard_6d34e7aba3170a209a484c2912f960d3,
   "@payloadcms/storage-s3/client#S3ClientUploadHandler": S3ClientUploadHandler_f97aa6c64367fa259c5bc0567239ef24,
   "@payloadcms/next/rsc#CollectionCards": CollectionCards_f9c02e79a4aed9a3924487c0cd4cafb1
