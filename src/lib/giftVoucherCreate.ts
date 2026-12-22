@@ -2,9 +2,12 @@ import { ValidationError, type PayloadRequest } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { resolveProfile } from './profile'
 import {
+  PAYMENT_DAYS,
+  addDays,
   nextVoucherNumber,
   normaliseVoucherNumber,
   parseVoucherNumber,
+  storedDay,
   vilniusDay,
 } from './giftVoucherRules'
 
@@ -92,7 +95,10 @@ export async function prepareNewVoucher(data: Data, req: PayloadRequest): Promis
     validUntil,
     number: typed ?? (await allocateNumber(req, numberPrefix, Number(vilniusDay(orderedAt).slice(0, 4)))),
     ...(online
-      ? { status: 'awaiting_payment' }
+      ? {
+          status: 'awaiting_payment',
+          paymentDueAt: storedDay(addDays(vilniusDay(orderedAt), PAYMENT_DAYS)),
+        }
       : // A sale outside the site is paid on the spot, or was before it was entered.
         { source: 'staff', status: 'active', paidAt: orderedAt, paidBy: req.user?.id ?? null }),
   }

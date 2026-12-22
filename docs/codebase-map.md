@@ -49,12 +49,13 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/blog` | `src/app/(app)/blog/page.tsx` | Dynamic (fetches published posts) |
 | `/blog/[slug]` | `src/app/(app)/blog/[slug]/page.tsx` | Dynamic (`force-dynamic`), 404 on draft/missing |
 | `/privatumo-politika` | `src/app/(app)/privatumo-politika/page.tsx` | Dynamic (`force-dynamic`), Lithuanian GDPR policy |
-| `/sitemap.xml` | `src/app/sitemap.ts` | Auto-generated; active services + published posts (+ `/atsiliepimai` when `profile.reviews`) |
+| `/sitemap.xml` | `src/app/sitemap.ts` | Auto-generated; active services + published posts (+ `/atsiliepimai` when `profile.reviews`, `/dovanu-kuponai` while gift vouchers are on sale) |
 | `/robots.txt` | `src/app/robots.ts` | Allow all, disallow `/admin` |
 | `/rezervacija` | `src/app/(app)/rezervacija/page.tsx` | Dynamic, reads `?service=` param |
 | `/atsiliepimai` | `src/app/(app)/atsiliepimai/page.tsx` (+ colocated `ReviewsDisclosure.tsx`, `page.module.css`) | Dynamic (`force-dynamic`); published reviews per active Specialistas, 10/page, `?<firstname>=N` paging per Specialistas, anchors `#kaip-tvarkome` + `#specialistas-<id>`; indexable, in sitemap + footer; 404 unless `profile.reviews` |
 | `/atsiliepimai/rasyti` | `src/app/(app)/atsiliepimai/rasyti/page.tsx` (+ colocated `ReviewForm.tsx`) | Dynamic; review form, `?specialistas=<practitioner id>` preselects; 404 unless `profile.reviews` |
 | `/atsiliepimai/atsaukti-sutikima` | `src/app/(app)/atsiliepimai/atsaukti-sutikima/page.tsx` (+ colocated `WithdrawConsent.tsx`) | Dynamic, `noindex`, `no-referrer`; Sutikimo atšaukimas page linked from the receipt email. Token is in the URL **fragment** (`#<token>`), read client-side; opening the page erases nothing — only the confirm button POSTs to `/api/reviews/withdraw`; 404 unless `profile.reviews` |
+| `/dovanu-kuponai` | `src/app/(app)/dovanu-kuponai/page.tsx` (+ colocated `OrderForm.tsx`) | Dynamic, indexable; order form and payment confirmation; 404 unless `loadGiftVoucherOffer` finds sales open |
 | `/dovanu-kuponai/taisykles` | `src/app/(app)/dovanu-kuponai/taisykles/page.tsx` | Dynamic; gift voucher terms; 404 unless `profile.giftCards` and `giftVouchers.sellerIdentity` are set |
 | `/admin/[[...segments]]` | `src/app/(payload)/admin/[[...segments]]/page.tsx` | Payload admin UI |
 | `/api/availability` | `src/app/(app)/api/availability/route.ts` | `force-dynamic`, GET only |
@@ -62,6 +63,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/api/booking-requests` | `src/app/(app)/api/booking-requests/route.ts` | `force-dynamic`, POST only; the public widget's submit → `createBooking`. `/api/bookings` is Payload's own endpoint, used by the admin |
 | `/api/reviews` | `src/app/(app)/api/reviews/route.ts` | `force-dynamic`, POST only; per-IP rate limit (3/h) → `submitReview`; `201 {ok:true}` (also for a honeypot drop), `429` when limited |
 | `/api/reviews/withdraw` | `src/app/(app)/api/reviews/withdraw/route.ts` | `force-dynamic`, **POST only** (no GET, so a link preview can't erase) `{ token }` → `withdrawConsent`; `200 {ok:true}`, or the same neutral `404` for unknown/used/missing/malformed token |
+| `/api/gift-vouchers` | `src/app/(app)/api/gift-vouchers/route.ts` | `force-dynamic`, POST only; per-IP rate limit (5/h) → `placeGiftVoucherOrder`; `201 {order}` (`order: null` for a honeypot drop), `404` while sales are closed |
 | `/api/admin/bookings/[id]/confirm` | `src/app/(app)/api/admin/bookings/[id]/confirm/route.ts` | POST, requires Payload session |
 | `/api/admin/bookings/[id]/reject` | `src/app/(app)/api/admin/bookings/[id]/reject/route.ts` | POST, requires Payload session |
 | `/api/admin/bookings/[id]/cancel` | `src/app/(app)/api/admin/bookings/[id]/cancel/route.ts` | POST, requires Payload session |
@@ -111,7 +113,7 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 
 | Component | What it does | Notable props |
 |-----------|-------------|---------------|
-| `Navigation` | Top nav bar — server wrapper reading the profile's `site.wordmark`, renders `NavigationClient` (Baltic Foot logo image when no wordmark) | none |
+| `Navigation` | Top nav bar — server wrapper reading the profile's `site.wordmark`, renders `NavigationClient` (Baltic Foot logo image when no wordmark); adds „Dovanų kuponai“ while gift vouchers are on sale | none |
 | `Hero` | Homepage hero section | `phone: string` |
 | `Services` | Šiauliai price list: layout and wording from `lib/services-catalog.ts`, prices from the DB rows (matched by `slug`) | `services: Service[]` |
 | `About` | About section | `phone: string` |
@@ -211,8 +213,9 @@ Validates → re-checks availability (409 if the slot is taken or has started) �
 
 ### Gift vouchers
 
-- `src/lib/giftVoucherRules.ts` (pure, shared with the admin) — statuses, `nextVoucherNumber`, `parseVoucherNumber`, `isOnlineAmount` (20–500), `isValidIban`/`formatIban`, `vilniusDay`/`storedDay`, `redeemRefusal` (LT reason or null)
-- `src/lib/giftVoucherCreate.ts` — `prepareNewVoucher(data, req)`, the create hook: origin, first status, valid-until date, number (under an advisory lock)
+- `src/lib/giftVoucherRules.ts` (pure, shared with the admin) — statuses, `nextVoucherNumber`, `parseVoucherNumber`, `isOnlineAmount` (20–500), `isValidIban`/`formatIban`, `vilniusDay`/`storedDay`, `addDays`, `salesOpen`, `validateVoucherOrder` (order form and server), `redeemRefusal` (LT reason or null)
+- `src/lib/giftVoucherCreate.ts` — `prepareNewVoucher(data, req)`, the create hook: origin, first status, valid-until date, payment deadline (online), number (under an advisory lock)
+- `src/lib/giftVoucherOrder.ts` — `loadGiftVoucherOffer(payload)` → what the order page may show, or null while sales are closed; `placeGiftVoucherOrder(payload, input)` → `{ order } | { error, status, fieldErrors? }`, then the buyer email and alerts to `giftVouchers.alertEmails`
 - `src/lib/giftVouchers.ts` — the only code that changes a status: `redeemGiftVoucher(payload, id, userId)` → `{ voucher } | { error, status }`
 - `src/lib/giftVoucherTerms.ts` — `giftVoucherTerms(values)`: the one source of the terms text (page and order email); `loadGiftVoucherTerms(payload)` → sections filled from the settings, or null where they must not be shown
 
@@ -321,7 +324,7 @@ Each: validates state transition → updates booking → writes AuditLog → fir
 ```ts
 sendEmail(template: EmailTemplate, to: string, data: EmailData): Promise<void>
 ```
-Catches and logs — never rethrows. `EmailTemplate` = `'booking-received' | 'booking-confirmed' | 'booking-rejected' | 'booking-cancelled' | 'booking-reminder' | 'new-booking-alert' | 'booking-cancelled-alert' | 'contact-enquiry-alert' | 'new-review-alert' | 'review-published'`.
+Catches and logs — never rethrows. `EmailTemplate` = `'booking-received' | 'booking-confirmed' | 'booking-rejected' | 'booking-cancelled' | 'booking-reminder' | 'new-booking-alert' | 'booking-cancelled-alert' | 'contact-enquiry-alert' | 'new-review-alert' | 'review-published' | 'gift-voucher-order' | 'gift-voucher-order-alert'`.
 
 ### `src/app/(app)/api/admin/parseAdminRequest.ts`
 ```ts
@@ -357,7 +360,7 @@ Role checks for every collection, global and admin route. `staff` edits site con
 | `email.ts` | `sendEmail(template, to, data)` — renders + sends via Resend singleton |
 | `types.ts` | `EmailTemplate` union, `EmailData` variants |
 | `styles.ts` | Shared inline style tokens for all email templates |
-| `templates/` | 10 React Email components (received, confirmed, rejected, cancelled, reminder, new-booking alert, cancelled alert, contact enquiry alert, new-review alert, review-published receipt) |
+| `templates/` | 12 React Email components (received, confirmed, rejected, cancelled, reminder, new-booking alert, cancelled alert, contact enquiry alert, new-review alert, review-published receipt, gift voucher order, gift voucher order alert) |
 | `smoke-test.ts` | Run with `npx tsx src/lib/notifications/smoke-test.ts` — no API keys needed |
 
 ---

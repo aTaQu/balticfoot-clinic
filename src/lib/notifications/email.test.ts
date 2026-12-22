@@ -11,12 +11,17 @@ const DATA = {
   message: 'Žinutė', reviewerName: 'Ona P.', reviewerFirstName: 'Ona',
   practitionerName: 'Specialistė', text: 'Atsiliepimas', adminUrl: 'https://example.com/admin',
   withdrawalUrl: 'https://example.com/w', clinicEmail: 'info@example.com',
+  number: 'PD-2099-001', amount: 60, buyerName: 'Ona', buyerEmail: 'ona@example.com',
+  recipientName: 'Rūta Žukauskienė', payee: 'Vardenė Pavardenė', iban: 'LT121000011101001000',
+  reference: 'Dovanų kuponas PD-2099-001', paymentDueDate: '2099-01-12', withdrawalDate: '2099-01-19',
+  validUntil: '2099-06-30', covers: 'podologijos paslaugoms', terms: [],
 } as unknown as EmailData
 
 const TEMPLATES: EmailTemplate[] = [
   'booking-received', 'booking-confirmed', 'booking-rejected', 'booking-cancelled',
   'booking-reminder', 'new-booking-alert', 'booking-cancelled-alert',
   'contact-enquiry-alert', 'new-review-alert', 'review-published',
+  'gift-voucher-order', 'gift-voucher-order-alert',
 ]
 
 async function sent(template: EmailTemplate) {

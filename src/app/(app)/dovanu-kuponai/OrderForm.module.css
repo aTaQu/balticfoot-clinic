@@ -1,0 +1,107 @@
+/* Only what the review form's styles, which this form shares, don't cover. */
+
+.amounts {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  scroll-margin-top: 7rem;
+}
+.amounts:focus {
+  outline: none;
+}
+.amounts legend {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--stone);
+  letter-spacing: 0.02em;
+  margin-bottom: 0.45rem;
+}
+
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+.choice {
+  position: relative;
+  cursor: pointer;
+}
+.choice input {
+  position: absolute;
+  opacity: 0;
+}
+.choice span {
+  display: block;
+  padding: 0.75rem 1.4rem;
+  border: 1.5px solid rgba(107, 94, 82, 0.3);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--soil);
+}
+.choice input:checked + span {
+  border-color: var(--terra);
+  background: var(--terra);
+  color: #fff;
+}
+.choice input:focus-visible + span {
+  box-shadow: 0 0 0 3px rgba(181, 103, 61, 0.35);
+}
+
+.other {
+  max-width: 16rem;
+}
+
+.box {
+  width: 100%;
+  background: #fff;
+  border-radius: 8px;
+  padding: 1.25rem 1.5rem;
+}
+.box dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.6rem 1.5rem;
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+.box dt {
+  color: var(--stone);
+}
+.box dd {
+  margin: 0;
+  color: var(--soil);
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  scroll-margin-top: 7rem;
+}
+.heading:focus {
+  outline: none;
+}
+
+.copy {
+  margin-left: 0.4rem;
+  padding: 0.1rem 0.6rem;
+  border: 1px solid var(--terra);
+  border-radius: 6px;
+  background: none;
+  color: var(--terra);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+@media (max-width: 640px) {
+  .box dl {
+    grid-template-columns: 1fr;
+    gap: 0.1rem;
+  }
+  .box dd {
+    margin-bottom: 0.6rem;
+  }
+}
