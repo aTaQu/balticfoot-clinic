@@ -244,3 +244,27 @@ describe('settings', () => {
     expect(g.alertEmails.map((a: Row) => a.email)).toEqual(['kita@example.lt'])
   })
 })
+
+describe('clinic settings', () => {
+  it('the bank account buyers pay into belongs to the admin, not to a content editor', async () => {
+    const save = (role: string, iban: string) =>
+      payload.updateGlobal({
+        slug: 'clinic-settings',
+        data: { giftVouchers: { iban } } as Row,
+        overrideAccess: false,
+        user: { ...staff, role },
+      }) as Promise<Row>
+    const stored = async () => ((await payload.findGlobal({ slug: 'clinic-settings' })) as Row).giftVouchers.iban
+
+    const original = await stored()
+    try {
+      await save('admin', 'LT121000011101001000')
+      expect(await stored()).toBe('LT121000011101001000')
+      const seen = await save('staff', '')
+      expect(await stored()).toBe('LT121000011101001000')
+      expect(seen.giftVouchers?.iban).toBeUndefined()
+    } finally {
+      await payload.updateGlobal({ slug: 'clinic-settings', data: { giftVouchers: { iban: original } } as Row })
+    }
+  })
+})

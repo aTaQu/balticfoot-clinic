@@ -43,7 +43,7 @@ beforeAll(async () => {
 beforeEach(async () => {
   await clear()
   await setSettings(OPEN)
-  vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+  vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
 })
 afterEach(() => vi.restoreAllMocks())
 afterAll(async () => {
@@ -52,7 +52,7 @@ afterAll(async () => {
 })
 
 const sent = (template: string) =>
-  vi.mocked(emailMod.sendEmail).mock.calls.filter(([t]) => t === template) as [string, string, Row][]
+  vi.mocked(emailMod.sendEmail).mock.calls.filter(([t]) => t === template) as unknown as [string, string, Row][]
 
 describe('what is on offer', () => {
   it('comes from the settings, without the bank details', async () => {

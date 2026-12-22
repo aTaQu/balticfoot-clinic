@@ -65,7 +65,7 @@ export default function OrderForm({ amounts, covers, validUntil, clinicEmail }: 
 
     setSubmitting(true)
     try {
-      const res = await fetch('/api/gift-vouchers', {
+      const res = await fetch('/api/gift-voucher-orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(input),

@@ -7,6 +7,7 @@ import { AvailabilityWindows } from '../collections/AvailabilityWindows'
 import { BlogPosts } from '../collections/BlogPosts'
 import { Bookings } from '../collections/Bookings'
 import { Clients } from '../collections/Clients'
+import { GiftVouchers } from '../collections/GiftVouchers'
 import { Media } from '../collections/Media'
 import { PractitionerSchedules } from '../collections/PractitionerSchedules'
 import { PractitionerTimeOff } from '../collections/PractitionerTimeOff'
@@ -28,6 +29,7 @@ const TABLE: [CollectionConfig, { admin: string; staff: string; own?: string; an
   [Users, { admin: 'RCUD', staff: '', own: 'RU' }],
   [Bookings, { admin: 'RCUD', staff: '' }],
   [Clients, { admin: 'RCUD', staff: '' }],
+  [GiftVouchers, { admin: 'RCU', staff: '' }],
   [AuditLog, { admin: 'R', staff: '' }],
   [Reviews, { admin: 'R', staff: '' }],
   [AvailabilityWindows, { admin: 'RCUD', staff: 'R' }],

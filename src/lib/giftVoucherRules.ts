@@ -240,6 +240,32 @@ export function validateVoucherOrder(
   return { ok: true, value: { amount, buyerName, buyerEmail, recipientName } }
 }
 
+// --- Paying -----------------------------------------------------------------
+
+const PAY_REFUSALS: Record<string, string> = {
+  active: 'Kuponas jau apmokėtas.',
+  redeemed: 'Kuponas jau panaudotas.',
+  expired: 'Kuponas nebegalioja.',
+  withdrawn: 'Pirkėjas atsisakė kupono.',
+}
+
+/**
+ * Why an order can't be marked paid, or null if it can. A transfer that arrives
+ * after the order lapsed still counts, unless the coupon would already be out of date.
+ */
+export function payRefusal(
+  voucher: { status: string; validUntil?: string | null },
+  now: Date = new Date(),
+): string | null {
+  if (voucher.status !== 'awaiting_payment' && voucher.status !== 'lapsed') {
+    return PAY_REFUSALS[voucher.status] ?? 'Kupono pažymėti apmokėtu negalima.'
+  }
+  if (voucher.validUntil && vilniusDay(now) > vilniusDay(voucher.validUntil)) {
+    return 'Baigėsi kupono galiojimo laikas. Grąžinkite gautą pavedimą pirkėjui.'
+  }
+  return null
+}
+
 // --- Using a coupon ---------------------------------------------------------
 
 const REDEEM_REFUSALS: Record<Exclude<GiftVoucherStatus, 'active'>, string> = {

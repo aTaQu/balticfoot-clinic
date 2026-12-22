@@ -54,7 +54,7 @@ async function createBooking(overrides: Record<string, unknown> = {}) {
 describe('sendReminders', () => {
   it('sends email and sets reminderSent=true for confirmed booking with reminderSent=false', async () => {
     const booking = await createBooking()
-    vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
 
     const result = await sendReminders(payload, TEST_TOMORROW)
 
@@ -73,7 +73,7 @@ describe('sendReminders', () => {
 
   it('skips booking with reminderSent=true', async () => {
     await createBooking({ reminderSent: true })
-    vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
 
     const result = await sendReminders(payload, TEST_TOMORROW)
 
@@ -84,7 +84,7 @@ describe('sendReminders', () => {
 
   it('skips pending booking for tomorrow', async () => {
     await createBooking({ status: 'pending' })
-    vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
 
     const result = await sendReminders(payload, TEST_TOMORROW)
 
@@ -95,7 +95,7 @@ describe('sendReminders', () => {
   it('passing the siauliai profile sends the email reminder exactly as the default (invariant)', async () => {
     // siauliai has sms:false, so the ladder is email-only — byte-for-byte today's path.
     const booking = await createBooking()
-    vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
 
     const result = await sendReminders(payload, TEST_TOMORROW, profiles.siauliai)
 

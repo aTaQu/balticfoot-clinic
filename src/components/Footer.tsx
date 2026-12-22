@@ -1,11 +1,7 @@
 import Link from 'next/link'
+import { formatOpenDays } from '@/lib/format'
 import { resolveProfile } from '@/lib/profile'
 import styles from './Footer.module.css';
-
-const DAY_SHORT_LT: Record<string, string> = {
-  monday: 'Pr', tuesday: 'An', wednesday: 'Tr',
-  thursday: 'Kt', friday: 'Pn', saturday: 'Št',
-}
 
 interface FooterProps {
   phone: string
@@ -17,9 +13,7 @@ interface FooterProps {
 }
 
 export default function Footer({ phone, email, address, workingHoursStart, workingHoursEnd, openDays }: FooterProps) {
-  const firstDay = DAY_SHORT_LT[openDays[0]] ?? openDays[0] ?? ''
-  const lastDay = DAY_SHORT_LT[openDays[openDays.length - 1]] ?? openDays[openDays.length - 1] ?? ''
-  const daysLabel = openDays.length > 1 ? `${firstDay}–${lastDay}` : firstDay
+  const daysLabel = formatOpenDays(openDays)
   // Vilnius brands itself via the profile; Šiauliai sets none of these, so its
   // footer renders exactly as before.
   const { wordmark, footerTagline } = resolveProfile().site

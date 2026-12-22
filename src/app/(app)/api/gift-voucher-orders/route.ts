@@ -11,7 +11,11 @@ export const dynamic = 'force-dynamic'
 // never reaches the DB. Same trade-offs as the reviews limiter.
 const limiter = createRateLimiter({ limit: 5, windowMs: 60 * 60 * 1000 })
 
-/** POST /api/gift-vouchers — spec #61, ticket G3 (#64). Thin: limiter → placeGiftVoucherOrder. */
+/**
+ * POST /api/gift-voucher-orders — spec #61, ticket G3 (#64). Thin: limiter → placeGiftVoucherOrder.
+ * Not `/api/gift-vouchers`: that is where the admin saves the collection, and a
+ * route here would take its place.
+ */
 export async function POST(request: NextRequest) {
   if (!resolveProfile().giftCards) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 })

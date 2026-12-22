@@ -562,6 +562,7 @@ David's decision: `staff` is a content role with **no patient data**. It can ser
 | --- | --- | --- |
 | Users | all | read and update own record |
 | Bookings, Clients | all | none |
+| Gift vouchers | read, create, update | none |
 | Audit log, Reviews | read | none |
 | Darbo laikai, Darbo grafikas, Nedarbo laikas | all | read |
 | Services, Media | all | read, create, update |
@@ -635,7 +636,7 @@ First build ticket of spec #61 (decisions on map #54, tickets #55–#60): the co
 
 ## G3 (#64) — Ordering a gift voucher online — implemented 2026-12-22
 
-`/dovanu-kuponai`, `POST /api/gift-vouchers`, the menu item, the payment email and the owner alert. Built to spec #61; these are implementation choices.
+`/dovanu-kuponai`, `POST /api/gift-voucher-orders`, the menu item, the payment email and the owner alert. Built to spec #61; these are implementation choices.
 
 - **One answer to "are sales open?"** The menu, sitemap, page and route all ask `loadGiftVoucherOffer` (settings plus the pure `salesOpen` rule), so they open and close together. Šiauliai's menu never makes the query.
 - **The payee and IBAN are not on the page before an order.** They arrive with the order's answer and in the email.
@@ -647,3 +648,20 @@ First build ticket of spec #61 (decisions on map #54, tickets #55–#60): the co
 - **The email subject carries the coupon number.** That was the only change `sendEmail` needed; attachments and a success result come with the coupon email (G4).
 - **The compact menu starts at 1040 px while the item shows** (860 px otherwise): five items don't fit below that.
 - **The order email links to G5's withdrawal page**, so the G2 note stands: no payment or seller details on the live site before G5 lands.
+
+## G4 (#65) — Marking paid, and the coupon PDF — implemented 2026-12-22
+
+„Pažymėti apmokėtu“, the A5 coupon PDF, its email, and the resend and download buttons. Built to spec #61 and prototype variant B; these are implementation choices.
+
+- **`@react-pdf/renderer` draws the PDF** from a React component, without a headless browser. It is imported only when a coupon is issued, so Šiauliai never loads it. `unpdf` (dev only) reads the PDF back in the tests.
+- **The site's typefaces are embedded from files in the repo** (`src/lib/giftVoucherPdf/fonts`, open licence, licence texts beside them). The PDF standard fonts have no Lithuanian letters, and downloading fonts at run time would make a coupon depend on Google.
+- **The buyer's details and the withdrawal link can't reach the PDF**: neither is among the module's inputs. The recipient holds that page.
+- **A long recipient name gets a smaller size**, so the coupon always stays on one page. Names are never shortened.
+- **`sendEmail` returns whether the mail service accepted the message** and takes attachments. Existing callers ignore the result, so a failed email still never breaks a booking. It also gives up after 15 seconds, because staff now wait for the coupon email.
+- **`couponSentAt` is the sent marker.** A failed email leaves the coupon valid and the field empty; the admin then says the coupon wasn't sent and offers to send it. "Sent" means accepted by the mail service, not delivered.
+- **A staff sale is emailed inside the create's transaction**, so the page staff land on already shows whether it went out. A coupon already past its date isn't sent. **Consequence:** entering an old coupon together with the buyer's address emails the buyer, so the field's hint says to add the address later in that case.
+- **The coupon email carries the withdrawal link only for online orders, and only within the 14 days.** A desk sale has no legal right to withdraw (#60). The link now fills in the coupon number, in the order email too.
+- **Paid after the coupon would be out of date:** refused, with a reminder to return the transfer.
+- **The buttons wait for unsaved edits to be saved**, because the server sends to the saved address and a refresh would drop the edits.
+- **Gift vouchers are for the `admin` role only**, and so is their section of the clinic settings. The spec let any logged-in user act on a coupon, but it was written before the roles were defined: coupons hold buyers' personal data, and that section holds the bank account buyers pay into.
+- **The public order route moved to `/api/gift-voucher-orders`.** At `/api/gift-vouchers` it took the admin's own save address, so staff could not create a coupon: the clash `routeShadowing.test.ts` now guards against.
