@@ -21,7 +21,7 @@ const TEMPLATES: EmailTemplate[] = [
   'booking-received', 'booking-confirmed', 'booking-rejected', 'booking-cancelled',
   'booking-reminder', 'new-booking-alert', 'booking-cancelled-alert',
   'contact-enquiry-alert', 'new-review-alert', 'review-published',
-  'gift-voucher-order', 'gift-voucher-order-alert',
+  'gift-voucher-order', 'gift-voucher-order-alert', 'gift-voucher-coupon',
 ]
 
 async function sent(template: EmailTemplate) {
@@ -50,5 +50,33 @@ describe('email branding per clinic', () => {
     const { subject, htmlContent } = await sent(template)
     expect(htmlContent).toContain('Baltic Foot')
     expect(subject + htmlContent).not.toMatch(/PODOTORIUM|Vilni/)
+  })
+})
+
+describe('sendEmail result and attachments', () => {
+  const respond = (status: number) => {
+    const fetchMock = vi.fn(async (_url: string, _init: { body: string }) => new Response('{}', { status }))
+    vi.stubGlobal('fetch', fetchMock)
+    return () => JSON.parse(fetchMock.mock.calls[0][1].body)
+  }
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('says whether the message was accepted, and never throws', async () => {
+    respond(201)
+    expect(await sendEmail('booking-confirmed', 'to@example.com', DATA)).toBe(true)
+    respond(401)
+    expect(await sendEmail('booking-confirmed', 'to@example.com', DATA)).toBe(false)
+    vi.stubGlobal('fetch', async () => { throw new Error('offline') })
+    expect(await sendEmail('booking-confirmed', 'to@example.com', DATA)).toBe(false)
+  })
+
+  it('adds attachments only when given', async () => {
+    const plain = respond(201)
+    await sendEmail('booking-confirmed', 'to@example.com', DATA)
+    expect(Object.keys(plain())).toEqual(['sender', 'to', 'subject', 'htmlContent'])
+
+    const withFile = respond(201)
+    await sendEmail('booking-confirmed', 'to@example.com', DATA, [{ name: 'a.pdf', content: Buffer.from('abc') }])
+    expect(withFile().attachment).toEqual([{ name: 'a.pdf', content: 'YWJj' }])
   })
 })

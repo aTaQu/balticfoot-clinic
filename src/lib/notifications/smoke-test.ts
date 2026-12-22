@@ -16,6 +16,7 @@ import { NewReviewAlertEmail } from './templates/NewReviewAlertEmail'
 import { ReviewPublishedEmail } from './templates/ReviewPublishedEmail'
 import { GiftVoucherOrderEmail } from './templates/GiftVoucherOrderEmail'
 import { GiftVoucherOrderAlertEmail } from './templates/GiftVoucherOrderAlertEmail'
+import { GiftVoucherCouponEmail } from './templates/GiftVoucherCouponEmail'
 
 const BASE = {
   patientName: 'Jonas Jonaitis',
@@ -25,7 +26,7 @@ const BASE = {
   clinicPhone: '+370 699 80980',
 }
 
-const [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] = await Promise.all([
+const [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11] = await Promise.all([
   render(BookingReceivedEmail(BASE)),
   render(BookingConfirmedEmail(BASE)),
   render(BookingRejectedEmail({ ...BASE, rejectionReason: 'Pasirinktas laikas užimtas.' })),
@@ -37,6 +38,7 @@ const [r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10] = await Promise.all([
   render(ReviewPublishedEmail({ reviewerFirstName: 'Rūta', practitionerName: 'Lina Bagarauskienė', text: 'Labai rūpestinga specialistė, viską aiškiai paaiškino.', withdrawalUrl: 'https://www.podologija-siauliai.lt/atsiliepimai/atsaukti-sutikima#token', clinicEmail: 'info@podologija-siauliai.lt' })),
   render(GiftVoucherOrderEmail({ number: 'PD-2099-001', amount: 60, recipientName: 'Rūta Žukauskienė', payee: 'Vardenė Pavardenė', iban: 'LT121000011101001000', reference: 'Dovanų kuponas PD-2099-001', paymentDueDate: '2099-01-12', withdrawalDate: '2099-01-19', withdrawalUrl: 'https://example.lt/dovanu-kuponai/atsisakyti', covers: 'podologijos paslaugoms', validUntil: '2099-06-30', terms: [] })),
   render(GiftVoucherOrderAlertEmail({ number: 'PD-2099-001', amount: 60, buyerName: 'Ieva', buyerEmail: 'ieva@example.lt', recipientName: 'Rūta Žukauskienė', adminUrl: 'https://example.lt/admin/collections/gift-vouchers/1' })),
+  render(GiftVoucherCouponEmail({ number: 'PD-2099-001', amount: 60, buyerName: 'Ieva', recipientName: 'Rūta Žukauskienė', validUntil: '2099-06-30', clinicPhone: '+370 600 00001', bookingUrl: 'https://example.lt/rezervacija', withdrawal: { url: 'https://example.lt/dovanu-kuponai/atsisakyti', lastDay: '2099-01-19' } })),
 ])
 
 const templates = [
@@ -51,6 +53,7 @@ const templates = [
   { name: 'ReviewPublishedEmail',       html: r8 },
   { name: 'GiftVoucherOrderEmail',      html: r9 },
   { name: 'GiftVoucherOrderAlertEmail', html: r10 },
+  { name: 'GiftVoucherCouponEmail',     html: r11 },
 ]
 
 let passed = true

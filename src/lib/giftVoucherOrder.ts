@@ -1,7 +1,6 @@
 import type { Payload } from 'payload'
 import { SITE_URL } from './constants'
 import {
-  VOUCHER_WITHDRAWAL_PATH,
   WITHDRAWAL_DAYS,
   addDays,
   salesOpen,
@@ -10,6 +9,7 @@ import {
   type VoucherOrderErrors,
   type VoucherOrderInput,
 } from './giftVoucherRules'
+import { withdrawalUrl } from './giftVoucherCoupon'
 import { loadGiftVoucherTerms } from './giftVoucherTerms'
 import { sendEmail } from './notifications/email'
 import { resolveProfile } from './profile'
@@ -105,7 +105,7 @@ export async function placeGiftVoucherOrder(
   void sendEmail('gift-voucher-order', buyerEmail, {
     ...order,
     withdrawalDate: addDays(vilniusDay(voucher.orderedAt), WITHDRAWAL_DAYS),
-    withdrawalUrl: `${SITE_URL}${VOUCHER_WITHDRAWAL_PATH}`,
+    withdrawalUrl: withdrawalUrl(voucher.number),
     covers: sale.covers,
     validUntil: vilniusDay(sale.validUntil),
     terms,

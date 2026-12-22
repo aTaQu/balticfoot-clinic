@@ -7,6 +7,7 @@ import {
   nextVoucherNumber,
   normaliseVoucherNumber,
   parseVoucherNumber,
+  payRefusal,
   redeemRefusal,
   salesOpen,
   storedDay,
@@ -205,5 +206,21 @@ describe('validateVoucherOrder', () => {
       expect(errorsFor({ buyerName: name })).toEqual(['buyerName'])
       expect(errorsFor({ recipientName: name })).toEqual(['recipientName'])
     }
+  })
+})
+
+describe('payRefusal', () => {
+  const now = new Date('2027-06-30T20:59:00Z') // 23:59 in Vilnius
+  const validUntil = storedDay('2027-06-30')
+
+  it('allows an unpaid or lapsed order through the last day it is valid', () => {
+    for (const status of ['awaiting_payment', 'lapsed']) {
+      expect(payRefusal({ status, validUntil }, now)).toBeNull()
+      expect(payRefusal({ status, validUntil }, new Date('2027-06-30T21:00:00Z'))).toMatch(/galiojimo/i)
+    }
+  })
+
+  it.each(['active', 'redeemed', 'expired', 'withdrawn'])('refuses %s, with a reason', (status) => {
+    expect(payRefusal({ status, validUntil }, now)).toEqual(expect.any(String))
   })
 })

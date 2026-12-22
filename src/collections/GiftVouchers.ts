@@ -1,5 +1,7 @@
 import type { CollectionConfig, Field, FieldAccess } from 'payload'
+import { adminOnly } from '../lib/access'
 import { GIFT_VOUCHER_PAYMENT_METHODS, GIFT_VOUCHER_STATUSES, isWholeEuroAmount } from '../lib/giftVoucherRules'
+import { deliverStaffSale, type CouponRow } from '../lib/giftVoucherCoupon'
 import { prepareNewVoucher } from '../lib/giftVoucherCreate'
 
 /**
@@ -74,15 +76,21 @@ export const GiftVouchers: CollectionConfig = {
     description:
       'Ieškokite pagal numerį arba gavėjo vardą. Kad matytumėte dar nepanaudotus kuponus, filtruokite pagal būseną „Galioja“.',
   },
+  // Buyers' personal data and money: admin only (docs/DECISIONS.md, "Roles").
   access: {
-    read: ({ req }) => Boolean(req.user),
-    create: ({ req }) => Boolean(req.user),
-    update: ({ req }) => Boolean(req.user),
+    read: adminOnly,
+    create: adminOnly,
+    update: adminOnly,
     delete: never,
   },
   hooks: {
     beforeChange: [
       ({ data, operation, req }) => (operation === 'create' ? prepareNewVoucher(data, req) : data),
+    ],
+    afterChange: [
+      async ({ doc, operation, req }) => {
+        if (operation === 'create') await deliverStaffSale(doc as CouponRow, req)
+      },
     ],
   },
   fields: [
@@ -141,6 +149,10 @@ export const GiftVouchers: CollectionConfig = {
       type: 'email',
       label: 'Pirkėjo el. paštas',
       access: whileOpen,
+      admin: {
+        description:
+          'Įrašius adresą naujam kuponui, kuponas šiuo adresu išsiunčiamas iš karto. Jei pirkėjas kuponą jau turi, įrašykite adresą vėliau.',
+      },
     },
     {
       name: 'paymentMethod',

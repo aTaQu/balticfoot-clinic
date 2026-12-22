@@ -1,5 +1,5 @@
 import { render } from '@react-email/render'
-import type { EmailTemplate, EmailData, BookingEmailData, BookingRejectedEmailData, BookingCancelledEmailData, NewBookingAlertEmailData, BookingCancelledAlertEmailData, ContactEnquiryAlertEmailData, NewReviewAlertEmailData, ReviewPublishedEmailData, GiftVoucherOrderEmailData, GiftVoucherOrderAlertEmailData } from './types'
+import type { EmailTemplate, EmailData, EmailAttachment, BookingEmailData, BookingRejectedEmailData, BookingCancelledEmailData, NewBookingAlertEmailData, BookingCancelledAlertEmailData, ContactEnquiryAlertEmailData, NewReviewAlertEmailData, ReviewPublishedEmailData, GiftVoucherOrderEmailData, GiftVoucherOrderAlertEmailData, GiftVoucherCouponEmailData } from './types'
 import { BookingReceivedEmail } from './templates/BookingReceivedEmail'
 import { BookingConfirmedEmail } from './templates/BookingConfirmedEmail'
 import { BookingRejectedEmail } from './templates/BookingRejectedEmail'
@@ -12,6 +12,7 @@ import { NewReviewAlertEmail } from './templates/NewReviewAlertEmail'
 import { ReviewPublishedEmail } from './templates/ReviewPublishedEmail'
 import { GiftVoucherOrderEmail } from './templates/GiftVoucherOrderEmail'
 import { GiftVoucherOrderAlertEmail } from './templates/GiftVoucherOrderAlertEmail'
+import { GiftVoucherCouponEmail } from './templates/GiftVoucherCouponEmail'
 import { resolveProfile } from '../profile'
 
 /** `number`: the gift voucher the message is about, undefined for every other template. */
@@ -28,6 +29,7 @@ const subjects = (brand: string, number?: string): Record<EmailTemplate, string>
   'review-published':         `Jūsų atsiliepimas paskelbtas — ${brand}`,
   'gift-voucher-order':       `Dovanų kupono užsakymas ${number}`,
   'gift-voucher-order-alert': `Naujas dovanų kupono užsakymas ${number}`,
+  'gift-voucher-coupon':      `Jūsų dovanų kuponas ${number}`,
 })
 
 // Each template function is typed to its own data shape; callers pass the correct
@@ -45,13 +47,16 @@ const TEMPLATES: Record<EmailTemplate, (data: EmailData) => React.ReactElement> 
   'review-published':        (d) => ReviewPublishedEmail(d as ReviewPublishedEmailData),
   'gift-voucher-order':       (d) => GiftVoucherOrderEmail(d as GiftVoucherOrderEmailData),
   'gift-voucher-order-alert': (d) => GiftVoucherOrderAlertEmail(d as GiftVoucherOrderAlertEmailData),
+  'gift-voucher-coupon':      (d) => GiftVoucherCouponEmail(d as GiftVoucherCouponEmailData),
 }
 
+/** Whether the mail service accepted the message. Most callers ignore it: it never throws. */
 export async function sendEmail(
   template: EmailTemplate,
   to: string,
   data: EmailData,
-): Promise<void> {
+  attachments: EmailAttachment[] = [],
+): Promise<boolean> {
   try {
     // Per-clinic sender (map #14): each clinic sends as itself. Under siauliai
     // this resolves to { 'Baltic Foot', info@podologija-siauliai.lt } — byte-for-byte
@@ -69,14 +74,21 @@ export async function sendEmail(
         to: [{ email: to }],
         subject: subjects(site.brandName, 'number' in data ? data.number : undefined)[template],
         htmlContent: html,
+        ...(attachments.length > 0 && {
+          attachment: attachments.map(({ name, content }) => ({ name, content: content.toString('base64') })),
+        }),
       }),
+      // Staff wait for some messages; a silent mail service must not hang their page.
+      signal: AbortSignal.timeout(15_000),
     })
     if (!res.ok) {
       const body = await res.text()
       throw new Error(`Brevo ${res.status}: ${body}`)
     }
+    return true
   } catch (err) {
     // Intentionally not rethrowing — notification failure must never break a booking transaction
     console.error(`[notifications] sendEmail failed (template=${template}, to=${to}):`, err)
+    return false
   }
 }

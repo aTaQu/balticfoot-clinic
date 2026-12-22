@@ -44,3 +44,15 @@ export function formatDuration(minutes: number): string {
   const hStr = Number.isInteger(h) ? String(h) : h.toFixed(1).replace('.', ',')
   return `${hStr} val.`
 }
+
+const DAY_SHORT_LT: Record<string, string> = {
+  monday: 'Pr', tuesday: 'An', wednesday: 'Tr',
+  thursday: 'Kt', friday: 'Pn', saturday: 'Št',
+}
+
+/** ClinicSettings `openDays` → "Pr–Pn" (first to last), or one day on its own. */
+export function formatOpenDays(openDays: string[]): string {
+  const short = (day: string | undefined) => DAY_SHORT_LT[day ?? ''] ?? day ?? ''
+  const first = short(openDays[0])
+  return openDays.length > 1 ? `${first}–${short(openDays[openDays.length - 1])}` : first
+}

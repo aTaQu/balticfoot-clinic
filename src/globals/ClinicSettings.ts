@@ -122,6 +122,8 @@ export const ClinicSettings: GlobalConfig = {
       // IBAN live only here, never in code or a seed: this repository is public.
       name: 'giftVouchers',
       type: 'group',
+      // Buyers pay into this account, so a content editor must not be able to change it.
+      access: { read: adminOnlyField, update: adminOnlyField },
       label: 'Dovanų kuponai',
       admin: {
         hidden: !resolveProfile().giftCards,

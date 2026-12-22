@@ -13,6 +13,7 @@ export type EmailTemplate =
   | 'review-published'
   | 'gift-voucher-order'
   | 'gift-voucher-order-alert'
+  | 'gift-voucher-coupon'
 
 export interface BookingEmailData {
   patientName: string
@@ -105,6 +106,23 @@ export interface GiftVoucherOrderAlertEmailData {
   adminUrl: string
 }
 
+export interface GiftVoucherCouponEmailData {
+  number: string
+  amount: number
+  buyerName: string | null
+  recipientName: string
+  validUntil: string
+  clinicPhone: string
+  bookingUrl: string
+  /** Only while the buyer can still withdraw online. */
+  withdrawal: { url: string; lastDay: string } | null
+}
+
+export interface EmailAttachment {
+  name: string
+  content: Buffer
+}
+
 export type EmailData =
   | BookingEmailData
   | BookingRejectedEmailData
@@ -116,3 +134,4 @@ export type EmailData =
   | ReviewPublishedEmailData
   | GiftVoucherOrderEmailData
   | GiftVoucherOrderAlertEmailData
+  | GiftVoucherCouponEmailData
