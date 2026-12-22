@@ -224,7 +224,7 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
     setSubmitting(true)
     setSubmitError(null)
     try {
-      const res = await fetch('/api/bookings', {
+      const res = await fetch('/api/booking-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

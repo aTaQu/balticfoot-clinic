@@ -563,3 +563,12 @@ David's decision: `staff` is a content role with **no patient data**. It can ser
 - **Checks live in `src/lib/access.ts`**, used by collections, the global and the admin routes. They bind the admin UI and REST API; public pages, online booking, seeds and crons use the local API, which bypasses them.
 - **`access.test.ts` asserts the whole table**, and fails when a registered collection is missing from it.
 - The "staff" in older entries and in `bookings.source` means clinic personnel, not this role.
+
+## Public booking route moved to /api/booking-requests — implemented 2026-12-22
+
+The public widget's route sat at `/api/bookings`, which is also Payload's REST endpoint for the `bookings` collection. Next picks the specific file over Payload's catch-all, so in the admin a manual booking failed to save ("Internal Server Error"), bulk edit and delete failed, and the double-booking warning (T7) never appeared because its lookup got a 405.
+
+- **The public route moved, not the admin.** Payload's admin URLs are fixed, ours aren't. Rejected forwarding admin requests from our route to Payload's handlers: it keeps two meanings on one URL and has to be kept in step with Payload.
+- **No patient data is opened up.** Payload answers that URL under the collection's own access rules (admins only, see Roles above), so logged-out visitors and `staff` get a 403.
+- **`/api/reviews` stays.** It has the same shape, but Payload denies create, update and delete on `reviews`, and the admin's list and edit views never call that URL.
+- **`routeShadowing.test.ts` guards it.** It reads the route files and every collection of both clinics, and fails on any route under a collection's URL. The `reviews` exception holds only while Payload denies every write there.
