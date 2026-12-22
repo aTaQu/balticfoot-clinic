@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { getPayload, type Payload } from 'payload'
 import configPromise from '@payload-config'
+import { loadGiftVoucherTerms } from '../lib/giftVoucherTerms'
 import { profiles } from '../lib/profile'
 
 /**
@@ -19,7 +20,7 @@ beforeAll(async () => {
 describe('gift vouchers — Šiauliai', () => {
   it('is off for Šiauliai and on for Vilnius', () => {
     expect(profiles.siauliai.giftCards).toBe(false)
-    expect(profiles.vilnius.giftCards).toEqual({ numberPrefix: 'PD' })
+    expect(profiles.vilnius.giftCards).toMatchObject({ numberPrefix: 'PD' })
   })
 
   it('does not register the collection', () => {
@@ -30,5 +31,17 @@ describe('gift vouchers — Šiauliai', () => {
     const settings = payload.config.globals.find((g) => g.slug === 'clinic-settings')!
     const section = settings.fields.find((f) => 'name' in f && f.name === 'giftVouchers')
     expect(section?.admin).toMatchObject({ hidden: true })
+  })
+
+  it('has no terms page, whatever the settings hold', async () => {
+    const before = (await payload.findGlobal({ slug: 'clinic-settings', depth: 0 })).giftVouchers
+    const set = (sellerIdentity: string | null) =>
+      payload.updateGlobal({ slug: 'clinic-settings', data: { giftVouchers: { ...before, sellerIdentity } } })
+    await set('Vardenė Pavardenė')
+    try {
+      expect(await loadGiftVoucherTerms(payload)).toBeNull()
+    } finally {
+      await set(null)
+    }
   })
 })

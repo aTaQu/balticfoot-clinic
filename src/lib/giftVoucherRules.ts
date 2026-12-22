@@ -37,6 +37,21 @@ export function isOnlineAmount(value: unknown): value is number {
   return isWholeEuroAmount(value) && value >= ONLINE_AMOUNT_MIN && value <= ONLINE_AMOUNT_MAX
 }
 
+// --- Deadlines, in days from the order (#56, #60) ---------------------------
+
+/** What the buyer is told to pay within. */
+export const PAYMENT_DAYS = 7
+/** When an unpaid order lapses: later than the deadline, to allow for slow transfers. */
+export const LAPSE_DAYS = 14
+/** The legal right to withdraw, and the time to refund after a withdrawal. */
+export const WITHDRAWAL_DAYS = 14
+export const REFUND_DAYS = 14
+
+// --- Pages ------------------------------------------------------------------
+
+export const VOUCHER_TERMS_PATH = '/dovanu-kuponai/taisykles'
+export const VOUCHER_WITHDRAWAL_PATH = '/dovanu-kuponai/atsisakyti'
+
 // --- Numbers: <prefix>-<year>-<NNN> -----------------------------------------
 
 const MIN_DIGITS = 3

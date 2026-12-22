@@ -86,8 +86,9 @@ export interface ClinicProfile {
   reviews: boolean
   /** Gift vouchers (Dovanų kuponai, spec #61), or `false`. On means the register
    *  exists; the public pages also wait for the payment and seller details in
-   *  ClinicSettings. `numberPrefix` starts every coupon number (PD-2026-001). */
-  giftCards: { numberPrefix: string } | false
+   *  ClinicSettings. `numberPrefix` starts every coupon number (PD-2026-001). `covers` completes „Kuponas skirtas …“
+   *  (dative) wherever a coupon says what it can be used for. */
+  giftCards: { numberPrefix: string; covers: string } | false
   seed: SeedFn
   site: ClinicSite
 }
@@ -142,7 +143,11 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     // Off until the clinic switches reviews on — a flag flip: its practitioners
     // (with photos) are already the review targets.
     reviews: false,
-    giftCards: { numberPrefix: 'PD' },
+    giftCards: {
+      numberPrefix: 'PD',
+      // The client's answer (#59): her services only, not the centre's in general.
+      covers: 'specialistės Lilijos Piruškos teikiamoms podologijos paslaugoms',
+    },
     seed: vilniusSeed,
     site: {
       // The client's content doc (2026-12-08): the Vilnius centre is branded
