@@ -41,7 +41,7 @@ export function GiftVoucherActions() {
   if (!id || !status) return null
 
   const base = `/api/admin/gift-vouchers/${id}`
-  const canPay = payRefusal({ status, validUntil }) === null
+  const canPay = payRefusal({ status, validUntil, recipientName }) === null
   const refusal = redeemRefusal({ status, validUntil })
   const usable = refusal === null
   const canWithdraw = withdrawalRefusal({ status }) === null

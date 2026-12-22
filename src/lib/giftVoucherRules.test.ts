@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   addDays,
+  addMonths,
   formatIban,
   isValidIban,
   isWholeEuroAmount,
@@ -227,6 +228,10 @@ describe('payRefusal', () => {
   it.each(['active', 'redeemed', 'expired', 'withdrawn'])('refuses %s, with a reason', (status) => {
     expect(payRefusal({ status, validUntil }, now)).toEqual(expect.any(String))
   })
+
+  it('refuses a lapsed order whose names have been removed', () => {
+    expect(payRefusal({ status: 'lapsed', validUntil, recipientName: null }, now)).toMatch(/ištrinti/)
+  })
 })
 
 describe('withdrawing', () => {
@@ -286,5 +291,14 @@ describe('validateWithdrawal', () => {
     const empty = validateWithdrawal({ name: ' ', number: '', email: 'ieva' })
     expect(empty).toEqual({ ok: false, errors: { name: expect.any(String), number: expect.any(String), email: expect.any(String) } })
     expect(validateWithdrawal({ name: 'www.pigu.lt', number: 'PD-2026-001', email: 'a@b.lt' })).toMatchObject({ ok: false })
+  })
+})
+
+describe('addMonths', () => {
+  it('keeps the day, or takes the last one the month has', () => {
+    expect(addMonths('2027-01-05', 6)).toBe('2027-07-05')
+    expect(addMonths('2027-08-31', 6)).toBe('2028-02-29')
+    expect(addMonths('2028-02-29', 120)).toBe('2038-02-28')
+    expect(addMonths('2037-01-31', -120)).toBe('2027-01-31')
   })
 })

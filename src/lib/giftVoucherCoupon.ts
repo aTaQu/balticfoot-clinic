@@ -33,6 +33,8 @@ export interface CouponRow {
   recipientName?: string | null
   orderedAt: string
   validUntil?: string | null
+  redeemedAt?: string | null
+  withdrawnAt?: string | null
   refundDueAt?: string | null
   refundedAt?: string | null
 }

@@ -157,6 +157,13 @@ export function addDays(day: string, days: number): string {
   return date.toISOString().slice(0, 10)
 }
 
+/** `months` calendar months after a day; 31 August plus six is the last day of February. */
+export function addMonths(day: string, months: number): string {
+  const [y, m, d] = day.split('-').map(Number)
+  const lastOfMonth = new Date(Date.UTC(y, m + months, 0)).getUTCDate()
+  return new Date(Date.UTC(y, m - 1 + months, Math.min(d, lastOfMonth))).toISOString().slice(0, 10)
+}
+
 // --- Selling online ---------------------------------------------------------
 
 export interface VoucherSaleSettings {
@@ -252,6 +259,16 @@ export function validateVoucherOrder(
 
 // --- Paying -----------------------------------------------------------------
 
+/** Past the coupon's last day. The daily clean-up flips the status some hours later. */
+export function isPastValidity(voucher: { validUntil?: string | null }, now: Date = new Date()): boolean {
+  return Boolean(voucher.validUntil) && vilniusDay(now) > vilniusDay(voucher.validUntil!)
+}
+
+/** Past the last day an unpaid order waits for its transfer. */
+export function isLapsed(voucher: { orderedAt: string }, now: Date = new Date()): boolean {
+  return vilniusDay(now) > addDays(vilniusDay(voucher.orderedAt), LAPSE_DAYS)
+}
+
 const PAY_REFUSALS: Record<string, string> = {
   active: 'Kuponas jau apmokėtas.',
   redeemed: 'Kuponas jau panaudotas.',
@@ -264,14 +281,18 @@ const PAY_REFUSALS: Record<string, string> = {
  * after the order lapsed still counts, unless the coupon would already be out of date.
  */
 export function payRefusal(
-  voucher: { status: string; validUntil?: string | null },
+  voucher: { status: string; validUntil?: string | null; recipientName?: string | null },
   now: Date = new Date(),
 ): string | null {
   if (voucher.status !== 'awaiting_payment' && voucher.status !== 'lapsed') {
     return PAY_REFUSALS[voucher.status] ?? 'Kupono pažymėti apmokėtu negalima.'
   }
-  if (voucher.validUntil && vilniusDay(now) > vilniusDay(voucher.validUntil)) {
+  if (isPastValidity(voucher, now)) {
     return 'Baigėsi kupono galiojimo laikas. Grąžinkite gautą pavedimą pirkėjui.'
+  }
+  // Six months after lapsing the clean-up removes the names, so there is nobody to issue it to.
+  if (voucher.recipientName === null) {
+    return 'Užsakymo duomenys jau ištrinti. Sukurkite naują kuponą arba grąžinkite pavedimą pirkėjui.'
   }
   return null
 }
@@ -294,8 +315,7 @@ export function redeemRefusal(
   if (voucher.status !== 'active') {
     return REDEEM_REFUSALS[voucher.status as keyof typeof REDEEM_REFUSALS] ?? 'Kupono panaudoti negalima.'
   }
-  // The daily cron flips the status, so a coupon can be past its date for some hours.
-  if (voucher.validUntil && vilniusDay(now) > vilniusDay(voucher.validUntil)) {
+  if (isPastValidity(voucher, now)) {
     return REDEEM_REFUSALS.expired
   }
   return null
@@ -369,4 +389,38 @@ export function validateWithdrawal(
   const wrongEmail = emailError(value.email)
   if (wrongEmail) errors.email = wrongEmail
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value }
+}
+
+// --- Closing (#56, #60) -----------------------------------------------------
+
+/** How long after closing the personal data goes, and then the row itself (accounting duty). */
+export const VOUCHER_BLANK_MONTHS = 6
+export const VOUCHER_KEEP_YEARS = 10
+
+/** Blanked some months after a coupon closes. The buyer's first name stays in the accounting trail. */
+export const VOUCHER_PERSONAL_FIELDS = ['buyerEmail', 'recipientName', 'withdrawalName'] as const
+
+/** The day a coupon closed (YYYY-MM-DD), or null while it is open or a refund is still owed. */
+export function closedDay(voucher: {
+  status: string
+  orderedAt: string
+  validUntil?: string | null
+  redeemedAt?: string | null
+  withdrawnAt?: string | null
+  refundDueAt?: string | null
+  refundedAt?: string | null
+}): string | null {
+  const day = (value?: string | null) => (value ? vilniusDay(value) : null)
+  switch (voucher.status) {
+    case 'redeemed':
+      return day(voucher.redeemedAt)
+    case 'expired':
+      return day(voucher.validUntil)
+    case 'lapsed':
+      return addDays(vilniusDay(voucher.orderedAt), LAPSE_DAYS)
+    case 'withdrawn':
+      return voucher.refundDueAt ? day(voucher.refundedAt) : day(voucher.withdrawnAt)
+    default:
+      return null
+  }
 }
