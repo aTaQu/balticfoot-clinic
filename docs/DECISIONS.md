@@ -678,3 +678,13 @@ First build ticket of spec #61 (decisions on map #54, tickets #55–#60): the co
 - **The alert goes out for a staff withdrawal too**: the person at the desk may not be the one who makes the transfer.
 - **Marking a withdrawn coupon paid is refused with a reminder to return the transfer**, because a buyer can withdraw after sending the money but before it arrives.
 - **„Atsisakyti sutarties čia“ sits in the footer's link column**, not in the faint bottom line: the law asks for it to be easy to see. It follows the terms page, so it stays after sales stop. `Footer` is now async; without gift vouchers it makes no query.
+
+## G6 (#67) — Daily gift voucher clean-up — implemented 2026-12-22
+
+`runGiftVoucherMaintenance`, called by the retention cron that already runs daily. Built to #56 and #60; these are implementation choices.
+
+- **One function says when a coupon closed** (`closedDay` in the rules file), and blanking and deleting both ask it. It answers "not closed" while a refund is owed, so neither can happen before the money has gone back.
+- **Each change checks the coupon again under the row lock** (`changeVoucher`), because staff may be marking it paid or used at that moment.
+- **A day has to be over, in Vilnius time**, before a deadline counts as passed.
+- **A lapsed order can no longer be marked paid once its names are gone.** Until then a late transfer still brings it back. After six months there is no recipient to print, so staff are told to create a new coupon or return the money.
+- **Šiauliai's cron answer is unchanged**: the `giftVouchers` counts appear only where the register exists.

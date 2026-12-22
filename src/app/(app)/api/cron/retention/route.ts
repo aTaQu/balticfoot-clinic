@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
+import { runGiftVoucherMaintenance } from '@/lib/giftVoucherMaintenance'
 import { purgeRemovedReviews } from '@/lib/reviewPurge'
 import { resolveProfile } from '@/lib/profile'
 
@@ -40,5 +41,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   // tombstone. Only where reviews are on — elsewhere the collection is unregistered.
   const purged = resolveProfile().reviews ? await purgeRemovedReviews(payload) : 0
 
-  return NextResponse.json({ deleted, purged })
+  // G6 (#67): lapse, expire, blank and delete gift vouchers, only where they exist.
+  const giftVouchers = resolveProfile().giftCards ? await runGiftVoucherMaintenance(payload) : undefined
+
+  return NextResponse.json({ deleted, purged, giftVouchers })
 }

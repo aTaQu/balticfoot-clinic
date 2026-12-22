@@ -48,7 +48,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/paslaugos/[slug]` | `src/app/(app)/paslaugos/[slug]/page.tsx` | Dynamic (`force-dynamic`) |
 | `/blog` | `src/app/(app)/blog/page.tsx` | Dynamic (fetches published posts) |
 | `/blog/[slug]` | `src/app/(app)/blog/[slug]/page.tsx` | Dynamic (`force-dynamic`), 404 on draft/missing |
-| `/privatumo-politika` | `src/app/(app)/privatumo-politika/page.tsx` | Dynamic (`force-dynamic`), Lithuanian GDPR policy |
+| `/privatumo-politika` | `src/app/(app)/privatumo-politika/page.tsx` | Dynamic (`force-dynamic`), Lithuanian GDPR policy; reviews and gift voucher sections (colocated) where those features are on |
 | `/sitemap.xml` | `src/app/sitemap.ts` | Auto-generated; active services + published posts (+ `/atsiliepimai` when `profile.reviews`, `/dovanu-kuponai` while gift vouchers are on sale) |
 | `/robots.txt` | `src/app/robots.ts` | Allow all, disallow `/admin` |
 | `/rezervacija` | `src/app/(app)/rezervacija/page.tsx` | Dynamic, reads `?service=` param |
@@ -80,7 +80,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/api/admin/schedule` | `src/app/(app)/api/admin/schedule/route.ts` | GET, requires Payload session, `?from=YYYY-MM-DD&days=1-14` |
 | `/api/contact` | `src/app/(app)/api/contact/route.ts` | POST only, no auth, no DB writes |
 | `/api/cron/reminders` | `src/app/(app)/api/cron/reminders/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, returns `{ sent, failed }` |
-| `/api/cron/retention` | `src/app/(app)/api/cron/retention/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, deletes bookings older than 730 days, then (where `profile.reviews`) purges `removed` reviews past the 30-day restore window via `purgeRemovedReviews`; returns `{ deleted, purged }` |
+| `/api/cron/retention` | `src/app/(app)/api/cron/retention/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, deletes bookings older than 730 days, then (where `profile.reviews`) purges `removed` reviews past the 30-day restore window via `purgeRemovedReviews`, then (where `profile.giftCards`) `runGiftVoucherMaintenance`; returns `{ deleted, purged, giftVouchers? }` |
 | `/api/[...slug]` | `src/app/(payload)/api/[...slug]/route.ts` | Payload REST + GraphQL |
 
 **Route groups:**
@@ -225,6 +225,7 @@ Validates → re-checks availability (409 if the slot is taken or has started) �
 - `src/lib/giftVoucherOrder.ts` — `loadGiftVoucherOffer(payload)` → what the order page may show, or null while sales are closed; `placeGiftVoucherOrder(payload, input)` → `{ order } | { error, status, fieldErrors? }`, then the buyer email and alerts to `giftVouchers.alertEmails`
 - `src/lib/giftVouchers.ts` — `changeVoucher(payload, id, refusalFor, change)`: every status change goes through it (row lock, check, write); `redeemGiftVoucher`, `markGiftVoucherPaid(payload, id, userId)` → `{ voucher, coupon? } | { error, status }`; also `resendGiftVoucher(payload, id)` and `giftVoucherPdf(payload, id)`
 - `src/lib/giftVoucherWithdrawal.ts` — `previewWithdrawal`, `confirmWithdrawal` (buyer: number + email), `withdrawForBuyer`, `markGiftVoucherRefunded` (staff); sends the buyer's confirmation and the alert
+- `src/lib/giftVoucherMaintenance.ts` — `runGiftVoucherMaintenance(payload, now?)` → `{ lapsed, expired, blanked, deleted }`; daily, from the retention cron. `closedDay` in the rules file decides when a coupon closed
 - `src/lib/giftVoucherCoupon.ts` — `buildCouponPdf`, `deliverCoupon` (emails it, stamps `couponSentAt`, never throws), `deliverStaffSale` (create hook), `withdrawalUrl(number)`
 - `src/lib/giftVoucherPdf/` — `renderGiftVoucherPdf(data)` → one A5 landscape page; import it dynamically. Fonts are colocated
 - `src/lib/giftVoucherTerms.ts` — `giftVoucherTerms(values)`: the one source of the terms text (page and order email); `loadGiftVoucherTerms(payload)` → sections filled from the settings, or null where they must not be shown
