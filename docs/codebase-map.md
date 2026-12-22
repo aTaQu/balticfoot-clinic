@@ -307,7 +307,15 @@ Catches and logs — never rethrows. `EmailTemplate` = `'booking-received' | 'bo
 ```ts
 parseAdminRequest(request, params): Promise<{ payload, userId: number, id: number, bookingId: number } | { response: NextResponse }>
 ```
-Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in result` to short-circuit on 401/400.
+Authenticates via `payload.auth()`, requires `role: 'admin'`, parses `[id]` param. Check `'response' in result` to short-circuit on 401/403/400.
+
+### `src/lib/access.ts`
+```ts
+isAdmin(user): boolean
+adminOnly, loggedIn, adminOrSelf: Access   // collections and globals
+adminOnlyField: FieldAccess
+```
+Role checks for every collection, global and admin route. `staff` edits site content and never sees patient data. A new collection needs its own `access` and a row in `access.test.ts`. The full role table is asserted there.
 
 ---
 

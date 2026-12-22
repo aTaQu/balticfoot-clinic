@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { adminOnly } from '../lib/access'
 
 export const AuditLog: CollectionConfig = {
   slug: 'audit-log',
@@ -11,6 +12,7 @@ export const AuditLog: CollectionConfig = {
     defaultColumns: ['user', 'action', 'booking', 'note', 'createdAt'],
   },
   access: {
+    read: adminOnly,
     create: () => false,
     update: () => false,
     delete: () => false,

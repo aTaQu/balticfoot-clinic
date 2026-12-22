@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { resolveProfile } from '../lib/profile'
+import { adminOnly } from '../lib/access'
 
 // Per-clinic profile, resolved once at module load (same pattern as Bookings).
 const profile = resolveProfile()
@@ -31,6 +32,10 @@ export const Services: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'price', 'duration', 'active'],
+  },
+  // Bookings reference services, so staff deactivate them instead of deleting.
+  access: {
+    delete: adminOnly,
   },
   fields: [
     {

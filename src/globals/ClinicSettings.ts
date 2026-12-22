@@ -1,4 +1,5 @@
 import type { GlobalConfig } from 'payload'
+import { adminOnlyField } from '../lib/access'
 
 export const ClinicSettings: GlobalConfig = {
   slug: 'clinic-settings',
@@ -34,6 +35,8 @@ export const ClinicSettings: GlobalConfig = {
       required: true,
       minRows: 1,
       label: 'Pranešimų gavėjai',
+      // Alerts sent here carry patient data, so the list belongs to the admin.
+      access: { read: adminOnlyField, update: adminOnlyField },
       labels: {
         singular: 'Gavėjas',
         plural: 'Gavėjai',

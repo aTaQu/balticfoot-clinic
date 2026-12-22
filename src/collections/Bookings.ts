@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { resolveProfile } from '../lib/profile'
+import { adminOnly } from '../lib/access'
 import { formatDateLT } from '../lib/format'
 import { sendEmail } from '../lib/notifications/email'
 import {
@@ -24,6 +25,13 @@ export const Bookings: CollectionConfig = {
   admin: {
     useAsTitle: 'patientName',
     defaultColumns: ['patientName', 'service', 'date', 'timeSlot', 'status'],
+  },
+  // Patient data: admin only.
+  access: {
+    read: adminOnly,
+    create: adminOnly,
+    update: adminOnly,
+    delete: adminOnly,
   },
   fields: [
     {

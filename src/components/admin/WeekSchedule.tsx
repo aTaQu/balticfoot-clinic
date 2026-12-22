@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import type { CSSProperties } from 'react'
+import { useAuth } from '@payloadcms/ui'
+import { isAdmin } from '@/lib/access'
 import type {
   ScheduleDay,
   ScheduleResult,
@@ -58,6 +60,12 @@ function useSchedule(): { data: ScheduleResponse | null; error: string | null } 
   return { data, error }
 }
 
+/** The schedule shows patient names, so only an admin gets it (nor the fetch). */
+export function WeekScheduleAfterDashboard() {
+  const { user } = useAuth()
+  return isAdmin(user) ? <WeekSchedule /> : null
+}
+
 /**
  * Dashboard "Savaitės grafikas" (map #14 / ticket #23). One registration, two
  * render paths selected by the response `mode` discriminator:
@@ -65,7 +73,7 @@ function useSchedule(): { data: ScheduleResponse | null; error: string | null } 
  *   - windows (Šiauliai, no `mode` key) → today's chip-band card, byte-for-byte,
  *     loading and error states included.
  */
-export function WeekScheduleAfterDashboard() {
+function WeekSchedule() {
   const { data, error } = useSchedule()
 
   if (data && 'mode' in data && data.mode === 'grafikas') {

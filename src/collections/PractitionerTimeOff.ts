@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { parseTimeToMinutes } from '../lib/time'
+import { adminOnly, loggedIn } from '../lib/access'
 
 /**
  * Nedarbo laikas — a practitioner's time off, punched out of their Darbo
@@ -37,6 +38,12 @@ export const PractitionerTimeOff: CollectionConfig = {
   admin: {
     useAsTitle: 'startDate',
     defaultColumns: ['practitioner', 'startDate', 'endDate', 'startTime', 'endTime'],
+  },
+  access: {
+    read: loggedIn,
+    create: adminOnly,
+    update: adminOnly,
+    delete: adminOnly,
   },
   fields: [
     {

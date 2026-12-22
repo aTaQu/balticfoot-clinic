@@ -541,3 +541,25 @@ Upgraded every Payload package from 3.81.0 to 3.97.0, Next from 16.2.2 to 16.4.6
 - **Compare push schemas with `S3_BUCKET` set.** The S3 plugin now adds `media._objectKey`, but only when it is enabled, so a dev push without a bucket doesn't show the column that production needs. The plugin's `alwaysInsertFields` option would give every environment one schema, but it also adds a `prefix` field to live uploads, so it was left off.
 - **Node: 22.23.5+ or 24.22.3+.** The Dockerfile's `node:24-alpine` already meets it. A devcontainer built earlier may have an older Node 24; rebuild it, then run `npm install`.
 - **Existing passwords keep working.** Payload now hashes with more iterations and re-hashes an old password on the next login. Changing a password signs out that user's other sessions.
+
+## Roles: `admin` runs the clinic, `staff` edits content — decided 2026-12-22
+
+David's decision: `staff` is a content role with **no patient data**. It can serve as the restricted login that issue #70 plans, so no third role and no migration. Rejected: `staff` as a front-desk role that handles bookings, which would have left #70 needing a new role. If a clinic hires a receptionist, that becomes a new role.
+
+| | admin | staff |
+| --- | --- | --- |
+| Users | all | read and update own record |
+| Bookings, Clients | all | none |
+| Audit log, Reviews | read | none |
+| Darbo laikai, Darbo grafikas, Nedarbo laikas | all | read |
+| Services, Media | all | read, create, update |
+| Blog posts | all | all |
+| Practitioners | all | read, update |
+| Clinic settings | read, update | read, update |
+| Admin API routes, dashboard schedule | yes | no |
+
+- **Admin-only fields:** `users.role`; `notificationEmails` in clinic settings (alerts carry patient data); `practitioners.user` (it decides who may moderate which reviews, #40).
+- **Reviews are read by admins only**, because surname and email are private. The other review rules and public read on `Media` stay.
+- **Checks live in `src/lib/access.ts`**, used by collections, the global and the admin routes. They bind the admin UI and REST API; public pages, online booking, seeds and crons use the local API, which bypasses them.
+- **`access.test.ts` asserts the whole table**, and fails when a registered collection is missing from it.
+- The "staff" in older entries and in `bookings.source` means clinic personnel, not this role.

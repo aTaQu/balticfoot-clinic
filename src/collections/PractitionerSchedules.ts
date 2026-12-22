@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { parseTimeToMinutes } from '../lib/time'
+import { adminOnly, loggedIn } from '../lib/access'
 
 /**
  * Darbo grafikas — a practitioner's recurring weekly work schedule
@@ -26,6 +27,12 @@ export const PractitionerSchedules: CollectionConfig = {
   admin: {
     useAsTitle: 'practitioner',
     defaultColumns: ['practitioner', 'days', 'startTime', 'endTime'],
+  },
+  access: {
+    read: loggedIn,
+    create: adminOnly,
+    update: adminOnly,
+    delete: adminOnly,
   },
   fields: [
     {
