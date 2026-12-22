@@ -28,6 +28,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 - **Collection slug type casts** — Payload's generated `CollectionSlug` type may not include new collections until `generate:types` runs. Use typed constants: `const BOOKINGS = 'bookings' as const` then `collection: BOOKINGS as any`.
 - **Payload relationship depth** — `payload.find()` defaults to `depth: 2`, returning full nested objects. Use `depth: 0` when you only need IDs (e.g. asserting `log.user === userId` in tests).
 - **Test env vars** — any test that imports `bookingActions.ts` or `bookings.ts` (which import `notifications/email.ts`) will fail at module load unless `RESEND_API_KEY` is set. Run as: `RESEND_API_KEY=re_test_dummy npx vitest run <file>`.
+- **Two test runs** — `npm test` is Šiauliai; `npm run test:vilnius` runs `*.vilnius-db.test.ts` as Vilnius against its own DB (`podologija_vilnius_test`, override with `VILNIUS_TEST_DATABASE_URI`). Run both.
 - **`slotIntervalMinutes` is a string** — stored as `'30'`/`'60'` select in Postgres. Always `parseInt()` before arithmetic.
 - **`endTime` on Bookings** — computed server-side via `beforeChange` hook, typed `string | null`. Null-guard with `flatMap` or `??` before use.
 - **Admin UI styling** — Payload admin doesn't reliably pick up Tailwind classes. Use inline `style={{ }}` with `var(--theme-*)` CSS variables (see `BookingActions.tsx`).
@@ -65,6 +66,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/api/admin/bookings/[id]/cancel` | `src/app/(app)/api/admin/bookings/[id]/cancel/route.ts` | POST, requires Payload session |
 | `/api/admin/reviews/[id]/remove` | `src/app/(app)/api/admin/reviews/[id]/remove/route.ts` | POST `{ reason, note? }`, requires Payload session → `removeReview` (`author_withdrawal` erases) |
 | `/api/admin/reviews/[id]/restore` | `src/app/(app)/api/admin/reviews/[id]/restore/route.ts` | POST, requires Payload session → `restoreReview` |
+| `/api/admin/gift-vouchers/[id]/redeem` | `src/app/(app)/api/admin/gift-vouchers/[id]/redeem/route.ts` | POST, requires Payload session → `redeemGiftVoucher`; 404 unless `profile.giftCards` |
 | `/api/admin/schedule` | `src/app/(app)/api/admin/schedule/route.ts` | GET, requires Payload session, `?from=YYYY-MM-DD&days=1-14` |
 | `/api/contact` | `src/app/(app)/api/contact/route.ts` | POST only, no auth, no DB writes |
 | `/api/cron/reminders` | `src/app/(app)/api/cron/reminders/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, returns `{ sent, failed }` |
@@ -90,7 +92,8 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `media` | `src/collections/Media.ts` | Upload collection, 5 MB limit, stored in `/public/media` |
 | `practitioners` | `src/collections/Practitioners.ts` | `name`, `photo` (rel → media), `title`, `bio`, `credentials`, `order`, `active`, `excludedServices` (hidden unless `multiPractitioner`), `user` (rel → users) — **Specialistai**; `beforeDelete` blocks deleting one who has reviews (LT "pažymėkite neaktyviu"); registered when `multiPractitioner \|\| reviews` (`registersPractitioners` in `src/lib/profile.ts`). Šiauliai: Veneta + Lina seeded as review targets only (`seeds/siauliai.ts`); `About.tsx` still hardcoded |
 | `reviews` | `src/collections/Reviews.ts` | `practitioner` (rel, required), `firstName`, `surname`/`email` (private), `text`, `status` (published\|removed\|erased), `consentAt`, `consentVersion`, `withdrawalTokenHash` (hidden, never readable), `removedAt/By`, `removalReason` (6 grounds), `removalNote`, `restoredAt/By` — **Atsiliepimai**; registered when `profile.reviews`. Create/update/delete all `false` through Payload (only `src/lib/reviews.ts` creates, via local API; only `src/lib/reviewModeration.ts` removes/restores/erases, blanking through `src/lib/reviewErasure.ts`); read = logged-in staff; `reviewActions` ui field renders `ReviewActions` |
-| `clinic-settings` | `src/globals/ClinicSettings.ts` | `clinicName`, `phone`, `email`, `address`, `workingHoursStart/End` (**advertising-only** since the inversion), `slotIntervalMinutes` ('15'\|'30'\|'60'), `openDays` (**advertising-only**) |
+| `gift-vouchers` | `src/collections/GiftVouchers.ts` | Dovanų kuponai, registered only under `profile.giftCards` (Vilnius). `number` (PD-2026-001, automatic when blank), `status` (awaiting_payment\|active\|redeemed\|expired\|lapsed\|withdrawn), `amount`, `recipientName`, `buyerName`/`buyerEmail`, `paymentMethod`, `orderedAt`, `validUntil`, `source` (online\|staff), plus who/when stamps. No delete; status changes only via `src/lib/giftVouchers.ts` |
+| `clinic-settings` | `src/globals/ClinicSettings.ts` | `clinicName`, `phone`, `email`, `address`, `workingHoursStart/End` (**advertising-only** since the inversion), `slotIntervalMinutes` ('15'\|'30'\|'60'), `openDays` (**advertising-only**); group `giftVouchers` (hidden off Vilnius): `payee`, `iban`, `sellerIdentity`, `validUntil`, `amounts[]`, `alertEmails[]` |
 
 **How to fetch in a Server Component:**
 ```ts
@@ -121,6 +124,7 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 | `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day (today included while it has later times), phone CTA when none; a 409 on submit returns to step 2 with fresh times | `services`, `preselectedSlug?`, `phone` |
 | `BookingActions` | Payload admin `AfterFields` — confirm/reject/cancel buttons | rendered via `admin.components.edit.AfterFields` in `Bookings` collection |
 | `ReviewActions` | Payload admin — Pašalinti (required ground select + optional note; the *Autoriaus atšaukimas* ground erases at once, with a confirm and no note) / Grąžinti (only within 30 days) / on a `removed` review, "Ištrinti dabar (autoriaus atšaukimas)"; hidden for non-admins and on reviews about the user's own Specialistas | `ui` field `reviewActions` in `Reviews` collection |
+| `GiftVoucherActions` | Payload admin — „Panaudoti“ on a gift voucher, or why it can’t be used (`ui` field on `gift-vouchers`) | none (Payload hooks) |
 | `WeekSchedule` | Payload admin `AfterDashboard` — 7-day widget: open windows (blue) + confirmed bookings (green); empty days show **Uždaryta** | registered via `admin.components.afterDashboard` in `payload.config.ts` |
 | `ScrollRevealInit` | Mounts scroll-reveal animations | none |
 
@@ -202,6 +206,12 @@ createBooking(payload, input: CreateBookingInput, profile?, now?: Date): Promise
 // CreateBookingResult = { booking: { id, date, timeSlot, serviceName } } | { error: string, status: 400|404|409 }
 ```
 Validates → re-checks availability (409 if the slot is taken or has started) → creates `pending` booking → fire-and-forget notifications.
+
+### Gift vouchers
+
+- `src/lib/giftVoucherRules.ts` (pure, shared with the admin) — statuses, `nextVoucherNumber`, `parseVoucherNumber`, `isOnlineAmount` (20–500), `isValidIban`/`formatIban`, `vilniusDay`/`storedDay`, `redeemRefusal` (LT reason or null)
+- `src/lib/giftVoucherCreate.ts` — `prepareNewVoucher(data, req)`, the create hook: origin, first status, valid-until date, number (under an advisory lock)
+- `src/lib/giftVouchers.ts` — the only code that changes a status: `redeemGiftVoucher(payload, id, userId)` → `{ voucher } | { error, status }`
 
 ### `src/lib/reviewRules.ts` (pure — shared by the review form and `submitReview`)
 ```ts

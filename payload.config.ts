@@ -18,6 +18,7 @@ import { PractitionerSchedules } from './src/collections/PractitionerSchedules'
 import { PractitionerTimeOff } from './src/collections/PractitionerTimeOff'
 import { Clients } from './src/collections/Clients'
 import { Reviews } from './src/collections/Reviews'
+import { GiftVouchers } from './src/collections/GiftVouchers'
 import { ClinicSettings } from './src/globals/ClinicSettings'
 import { registersPractitioners, resolveProfile } from './src/lib/profile'
 
@@ -50,6 +51,8 @@ const collections = [
   ...(profile.clients ? [Clients] : []),
   // Atsiliepimai (map #37): per-specialist patient reviews.
   ...(profile.reviews ? [Reviews] : []),
+  // Dovanų kuponai (spec #61).
+  ...(profile.giftCards ? [GiftVouchers] : []),
 ]
 
 const configPromise = buildConfig({

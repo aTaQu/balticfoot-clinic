@@ -788,6 +788,36 @@ export interface ClinicSetting {
    */
   slotIntervalMinutes: '15' | '30' | '60';
   openDays: ('monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday')[];
+  /**
+   * Kol neužpildyti gavėjas, sąskaita, pardavėjo duomenys ir galiojimo data, dovanų kuponų puslapis svetainėje nerodomas.
+   */
+  giftVouchers?: {
+    /**
+     * Vardas ir pavardė, kaip banko sąskaitoje.
+     */
+    payee?: string | null;
+    iban?: string | null;
+    /**
+     * Rodoma taisyklėse ir ant kupono, pvz., „Vardas Pavardė, individualios veiklos pažyma Nr. …“.
+     */
+    sellerIdentity?: string | null;
+    /**
+     * Taikoma naujiems kuponams; jau parduotų data nesikeičia. Likus mažiau nei 30 dienų, užsakymai svetainėje sustoja, kol nustatysite naują datą.
+     */
+    validUntil?: string | null;
+    amounts?:
+      | {
+          amount: number;
+          id?: string | null;
+        }[]
+      | null;
+    alertEmails?:
+      | {
+          email: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -810,6 +840,26 @@ export interface ClinicSettingsSelect<T extends boolean = true> {
   workingHoursEnd?: T;
   slotIntervalMinutes?: T;
   openDays?: T;
+  giftVouchers?:
+    | T
+    | {
+        payee?: T;
+        iban?: T;
+        sellerIdentity?: T;
+        validUntil?: T;
+        amounts?:
+          | T
+          | {
+              amount?: T;
+              id?: T;
+            };
+        alertEmails?:
+          | T
+          | {
+              email?: T;
+              id?: T;
+            };
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

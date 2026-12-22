@@ -96,6 +96,22 @@ be confused with Pašalinimas, which is the clinic's act.
 _Avoid_: bare Atšaukimas for this — *atšaukti* already means cancelling a
 Rezervacija (status *Atšaukta*).
 
+**Dovanų kuponas** (pl. **Dovanų kuponai**):
+A prepaid voucher for a set amount, bought for a named recipient and identified
+by its number (e.g. PD-2026-001). One order is one Dovanų kuponas: ordering it
+online, paying for it and using it at the clinic are stages of the same thing,
+not separate records. Paid by bank transfer, or bought at the clinic's
+reception. Used at the clinic, never in online booking.
+_Avoid_: Dovanų kortelė, Sertifikatas, Užsakymas (as a separate thing from the
+kuponas).
+
+**Sutarties atsisakymas** (the buyer's withdrawal from a Dovanų kuponas purchase):
+The buyer's legal right to back out of buying a Dovanų kuponas within 14 days,
+without giving a reason, and get the money back. Only the buyer can withdraw,
+never the recipient.
+_Avoid_: Atšaukimas (already means cancelling a Rezervacija), Grąžinimas (that
+is the refund that follows a withdrawal, not the withdrawal itself).
+
 **Klinikos nustatymai** (always plural — a Payload global):
 The clinic's contact details, advertised working hours, slot interval, and open
 days. Single record. Since the move to Darbo laikai, **Darbo dienos** (open

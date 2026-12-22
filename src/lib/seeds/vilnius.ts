@@ -148,6 +148,26 @@ async function seedClinicSettings(payload: Payload): Promise<void> {
 }
 
 /**
+ * Gift voucher defaults (spec #61), each only while empty. The payee, IBAN,
+ * seller identity and valid-until date are deliberately NOT seeded: the owner
+ * enters them in /admin, which is what makes the public page appear.
+ */
+async function seedGiftVoucherSettings(payload: Payload): Promise<void> {
+  const { giftVouchers } = await payload.findGlobal({ slug: 'clinic-settings', depth: 0 })
+  const amounts = giftVouchers?.amounts?.length ? null : [40, 60, 85].map((amount) => ({ amount }))
+  const alertEmails = giftVouchers?.alertEmails?.length ? null : [{ email: 'info@balticfoot.lt' }]
+  if (!amounts && !alertEmails) return
+
+  await payload.updateGlobal({
+    slug: 'clinic-settings',
+    data: {
+      giftVouchers: { ...giftVouchers, ...(amounts && { amounts }), ...(alertEmails && { alertEmails }) },
+    },
+  })
+  payload.logger.info('Seeded Vilnius gift voucher defaults')
+}
+
+/**
  * Services: the admin owns them. The seed never overwrites a row that exists,
  * so a price edited in /admin survives every deploy (it used to be reset to
  * the code's price on every boot).
@@ -321,6 +341,7 @@ export async function vilniusSeed(payload: Payload): Promise<void> {
   }
 
   await seedClinicSettings(payload)
+  await seedGiftVoucherSettings(payload)
   await seedServices(payload)
 
   // The photo upload goes to R2 on the live deploy. A failure there must not

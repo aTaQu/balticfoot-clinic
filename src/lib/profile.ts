@@ -84,6 +84,10 @@ export interface ClinicProfile {
    *  at a `practitioners` record, so this also registers `practitioners` (see
    *  `registersPractitioners`). */
   reviews: boolean
+  /** Gift vouchers (Dovanų kuponai, spec #61), or `false`. On means the register
+   *  exists; the public pages also wait for the payment and seller details in
+   *  ClinicSettings. `numberPrefix` starts every coupon number (PD-2026-001). */
+  giftCards: { numberPrefix: string } | false
   seed: SeedFn
   site: ClinicSite
 }
@@ -101,6 +105,7 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     clients: false,
     sms: false,
     reviews: true,
+    giftCards: false,
     seed: siauliaiSeed,
     site: {
       clinicName: 'Baltic Foot',
@@ -137,6 +142,7 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     // Off until the clinic switches reviews on — a flag flip: its practitioners
     // (with photos) are already the review targets.
     reviews: false,
+    giftCards: { numberPrefix: 'PD' },
     seed: vilniusSeed,
     site: {
       // The client's content doc (2026-12-08): the Vilnius centre is branded
