@@ -1,6 +1,5 @@
 import type { Payload, PayloadRequest } from 'payload'
 import { SITE_URL } from './constants'
-import { formatOpenDays } from './format'
 import {
   onlineWithdrawalRefusal,
   redeemRefusal,
@@ -66,7 +65,6 @@ export async function buildCouponPdf(
     validUntil: vilniusDay(voucher.validUntil!),
     phone: settings.phone,
     address: settings.address,
-    openingHours: `${formatOpenDays((settings.openDays ?? []) as string[])} ${settings.workingHoursStart}–${settings.workingHoursEnd}`,
     sellerIdentity: settings.giftVouchers?.sellerIdentity,
     siteUrl: SITE_URL,
     brand: site.wordmark ?? { name: site.brandName, tagline: '' },

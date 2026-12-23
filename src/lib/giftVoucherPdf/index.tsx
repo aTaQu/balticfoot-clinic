@@ -24,7 +24,6 @@ export interface GiftVoucherPdfData {
   validUntil: string
   phone: string
   address: string
-  openingHours: string
   sellerIdentity?: string | null
   siteUrl: string
   brand: { name: string; tagline: string }
@@ -32,7 +31,7 @@ export interface GiftVoucherPdfData {
 
 // process.cwd() is the app root (/app in the image, which ships src/ and public/).
 const FONTS = path.join(process.cwd(), 'src', 'lib', 'giftVoucherPdf', 'fonts')
-const PHOTO = path.join(process.cwd(), 'public', 'images', 'vilnius', 'registratura.webp')
+const PHOTO = path.join(process.cwd(), 'public', 'images', 'vilnius', 'dovanu-kuponas.webp')
 
 // The site's own typefaces, embedded because the PDF standard fonts have no
 // Lithuanian letters.
@@ -119,7 +118,6 @@ export async function renderGiftVoucherPdf(d: GiftVoucherPdfData): Promise<Buffe
             <Fact label="Galioja iki" value={formatDateLT(d.validUntil)} />
             <Fact label="Registracija" value={d.phone} />
             <Fact label="Adresas" value={d.address} />
-            <Fact label="Darbo laikas" value={d.openingHours} />
           </View>
           <Text style={s.how}>
             {`Užsiregistruokite telefonu arba svetainėje ${site}/rezervacija, o atvykę parodykite šį kuponą, atspausdintą arba telefone. Visa suma panaudojama iš karto, likutis negrąžinamas.`}

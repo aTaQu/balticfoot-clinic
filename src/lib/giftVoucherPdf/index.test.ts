@@ -12,7 +12,6 @@ const COUPON: GiftVoucherPdfData = {
   validUntil: '2099-06-30',
   phone: '+370 600 00001',
   address: 'Gatvė 1, Vilnius',
-  openingHours: 'Pr–Pn 08:00–19:00',
   sellerIdentity: 'Vardenė Pavardenė, pažyma Nr. 000000',
   siteUrl: 'https://www.example.lt',
   brand: { name: 'PODOTORIUM', tagline: 'Pėdų sanatorija' },
@@ -35,7 +34,7 @@ describe('coupon PDF', () => {
   it('says who it is for, how much, for what, until when and how to use it', async () => {
     const { text } = await open()
     for (const part of ['PD-2099-001', '60 €', 'Rūta Žąsytė-Šėškienė', 'podologijos paslaugoms', '2099 m. birželio 30 d.',
-      '+370 600 00001', 'Gatvė 1, Vilnius', 'Pr–Pn 08:00–19:00', 'Vardenė Pavardenė, pažyma Nr. 000000', 'www.example.lt/rezervacija',
+      '+370 600 00001', 'Gatvė 1, Vilnius', 'Vardenė Pavardenė, pažyma Nr. 000000', 'www.example.lt/rezervacija',
       'Gavėjo vardą nurodė pirkėjas', 'www.example.lt/privatumo-politika']) {
       expect(text).toContain(part)
     }
@@ -48,6 +47,10 @@ describe('coupon PDF', () => {
     expect(text).toContain(recipientName)
     expect(text).toContain('pažyma Nr. 000000')
     expect(text).toContain('www.example.lt/privatumo-politika')
+  })
+
+  it('leaves out the opening hours, at the client\'s request', async () => {
+    expect((await open()).text).not.toContain('Darbo laikas')
   })
 
   it('manages without the seller details', async () => {

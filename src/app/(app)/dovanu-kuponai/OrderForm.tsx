@@ -275,7 +275,9 @@ function Confirmation({ order }: { order: GiftVoucherOrder }) {
           <dt>Suma</dt>
           <dd>{formatEuros(order.amount)}</dd>
           <dt>Mokėjimo gavėja</dt>
-          <dd>{order.payee}</dd>
+          <dd>
+            {order.payee} <CopyButton value={order.payee} what="mokėjimo gavėją" />
+          </dd>
           <dt>Sąskaita</dt>
           <dd>
             {formatIban(order.iban)} <CopyButton value={order.iban} what="sąskaitą" />
