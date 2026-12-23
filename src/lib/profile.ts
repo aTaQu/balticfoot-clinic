@@ -165,7 +165,7 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
         'Patarimai pėdų sveikatai, procedūrų aprašymai ir naujienos iš PODOTORIUM podologijos centro Vilniuje.',
       siteUrl: 'https://www.podotorium.lt',
       advertisedPhone: '+370 645 68691',
-      senderEmail: 'info@podologija-vilnius.lt',
+      senderEmail: 'info@podotorium.lt',
       metaTitle: 'Podologas Vilniuje | PODOTORIUM - pėdų sanatorija',
       metaDescription:
         'Podologijos centras Vilniuje, Linkmenų g. 13. Probleminių pėdų ir odos priežiūra. Įaugusių ir grybelio pažeistų nagų priežiūra. Nuospaudų šalinimas. Registracija internetu ir telefonu.',

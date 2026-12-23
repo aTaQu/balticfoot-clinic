@@ -143,7 +143,7 @@ describe('resolveProfile', () => {
 
     it('vilnius sends and is titled as itself', () => {
       const { site } = profiles.vilnius
-      expect(site.senderEmail).toBe('info@podologija-vilnius.lt')
+      expect(site.senderEmail).toBe('info@podotorium.lt')
       expect(site.metaTitle).toBe('Podologas Vilniuje | PODOTORIUM - pėdų sanatorija')
       expect(site.metaDescription).toContain('Vilniuje')
       expect(site.mapUrl).not.toBe(profiles.siauliai.site.mapUrl)
