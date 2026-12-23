@@ -17,6 +17,12 @@ A bookable service offered by the clinic (e.g. konsultacija, medicininis
 pedikiūras). A Rezervacija references exactly one Paslauga. Defined by name,
 price, duration in minutes, and a URL slug.
 
+**Variantas** (pl. **Variantai**):
+One of a Paslauga's prices and durations by the number or size of the nails
+("2 nagai", "Didelis nagas"). Vilnius only. A Paslauga that has any is always
+booked online as one of them, and the Rezervacija keeps the chosen one's name,
+price and minutes as they were at booking time.
+
 **Darbo laikas** (pl. **Darbo laikai**):
 A specific date + time range the owner publishes as open for online booking.
 The clinic's default state is **closed**: no slot is bookable online unless it

@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const payload = await getPayload({ config: configPromise })
-    const result = await getAvailability(payload, date, service, resolveProfile(), practitioner)
+    const result = await getAvailability(payload, date, service, resolveProfile(), practitioner, new Date(), searchParams.get('option'))
 
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: result.status })

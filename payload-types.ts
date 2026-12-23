@@ -225,6 +225,40 @@ export interface Service {
    */
   durationTo?: number | null;
   /**
+   * Neprivaloma. Pridėjus variantų, registracijos forma paklausia, kurio reikia, o kainoraštyje kiekvienas rodomas atskira eilute. Tada paslaugos „Kaina“, „Trukmė“ ir pastaba pacientams neberodomos.
+   */
+  options?:
+    | {
+        /**
+         * Pvz. „2 nagai“ arba „Didelis nagas“.
+         */
+        label: string;
+        price: number;
+        /**
+         * Kainoraštyje „120–140 €“, formoje „nuo 120 €“.
+         */
+        priceTo?: number | null;
+        priceFrom?: boolean | null;
+        /**
+         * Neprivaloma, pvz. „už nagą“.
+         */
+        priceNote?: string | null;
+        /**
+         * Neprivaloma, minutėmis. Tik rodoma, pvz. „30–50 min“.
+         */
+        durationFrom?: number | null;
+        /**
+         * Minutėmis. Tiek laiko užimama kalendoriuje.
+         */
+        duration: number;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Neprivaloma. Palikus tuščią klausiama „Kiek nagų reikia tvarkyti?“
+   */
+  optionsQuestion?: string | null;
+  /**
    * Vieta kainoraštyje: mažesnis skaičius rodomas aukščiau. Be numerio – sąrašo gale.
    */
   order?: number | null;
@@ -277,6 +311,9 @@ export interface BlogPost {
 export interface Booking {
   id: number;
   service: number | Service;
+  serviceOption?: string | null;
+  serviceOptionPrice?: string | null;
+  serviceOptionDuration?: number | null;
   date: string;
   /**
    * Pradžios laikas, pvz. "14:00"
@@ -597,6 +634,19 @@ export interface ServicesSelect<T extends boolean = true> {
   priceNote?: T;
   duration?: T;
   durationTo?: T;
+  options?:
+    | T
+    | {
+        label?: T;
+        price?: T;
+        priceTo?: T;
+        priceFrom?: T;
+        priceNote?: T;
+        durationFrom?: T;
+        duration?: T;
+        id?: T;
+      };
+  optionsQuestion?: T;
   order?: T;
   description?: T;
   shortDescription?: T;
@@ -628,6 +678,9 @@ export interface BlogPostsSelect<T extends boolean = true> {
  */
 export interface BookingsSelect<T extends boolean = true> {
   service?: T;
+  serviceOption?: T;
+  serviceOptionPrice?: T;
+  serviceOptionDuration?: T;
   date?: T;
   timeSlot?: T;
   endTime?: T;

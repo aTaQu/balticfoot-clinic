@@ -2,6 +2,7 @@ import type { Payload } from 'payload'
 import { isUpcoming } from './clinicTime'
 import { parseTimeToMinutes } from './time'
 import { resolveProfile, type ClinicProfile } from './profile'
+import { findServiceOption } from './serviceOptions'
 
 export type Slot = { time: string; available: boolean }
 export type AvailabilityOk = { slots: Slot[] }
@@ -363,6 +364,8 @@ export async function getAvailability(
   profile: ClinicProfile = resolveProfile(),
   practitionerId: PractitionerId | null = null,
   now: Date = new Date(),
+  // The chosen service option, by label; null uses the service's own duration.
+  optionLabel: string | null = null,
 ): Promise<AvailabilityResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || isNaN(new Date(date).getTime())) {
     return { error: 'Invalid date format. Use YYYY-MM-DD.', status: 400 }
@@ -381,7 +384,10 @@ export async function getAvailability(
     return { error: 'Service not found', status: 404 }
   }
 
-  const duration = serviceResult.docs[0].duration
+  const service = serviceResult.docs[0]
+  const option = findServiceOption(service, optionLabel)
+  if (optionLabel && !option) return { error: 'Service option not found', status: 404 }
+  const duration = option?.duration ?? service.duration
   const slotInterval = parseInt(settings.slotIntervalMinutes ?? '30', 10)
 
   // Bookable slots come only from open windows (resolved per mode). Query a
@@ -416,6 +422,8 @@ export async function getAvailableDates(
   profile: ClinicProfile = resolveProfile(),
   practitionerId: PractitionerId | null = null,
   now: Date = new Date(),
+  // The chosen service option, by label; null uses the service's own duration.
+  optionLabel: string | null = null,
 ): Promise<AvailableDatesResult> {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || isNaN(new Date(from).getTime())) {
     return { error: 'Invalid date format. Use YYYY-MM-DD.', status: 400 }
@@ -434,7 +442,10 @@ export async function getAvailableDates(
     return { error: 'Service not found', status: 404 }
   }
 
-  const duration = serviceResult.docs[0].duration
+  const service = serviceResult.docs[0]
+  const option = findServiceOption(service, optionLabel)
+  if (optionLabel && !option) return { error: 'Service option not found', status: 404 }
+  const duration = option?.duration ?? service.duration
   const slotInterval = parseInt(settings.slotIntervalMinutes ?? '30', 10)
   const to = addDays(from, days)
 

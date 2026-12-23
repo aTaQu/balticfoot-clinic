@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
     const {
       serviceSlug, date, timeSlot,
       patientName, patientPhone, patientEmail,
-      patientNotes, gdprConsent, practitioner,
+      patientNotes, gdprConsent, practitioner, serviceOption,
     } = body
 
     if (!serviceSlug || !date || !timeSlot) {
@@ -41,6 +41,7 @@ export async function POST(request: NextRequest) {
     const payload = await getPayload({ config: configPromise })
     const result = await createBooking(payload, {
       serviceSlug,
+      serviceOption: typeof serviceOption === 'string' ? serviceOption : null,
       date,
       timeSlot,
       patientName: typeof patientName === 'string' ? patientName : '',

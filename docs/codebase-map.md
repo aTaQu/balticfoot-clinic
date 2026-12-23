@@ -60,7 +60,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/dovanu-kuponai/atsisakyti` | `src/app/(app)/dovanu-kuponai/atsisakyti/page.tsx` (+ colocated `WithdrawalForm.tsx`) | Dynamic, `noindex`; two-step withdrawal, `?numeris=` fills in the number; 404 where the terms are |
 | `/admin/[[...segments]]` | `src/app/(payload)/admin/[[...segments]]/page.tsx` | Payload admin UI |
 | `/api/availability` | `src/app/(app)/api/availability/route.ts` | `force-dynamic`, GET only |
-| `/api/availability/dates` | `src/app/(app)/api/availability/dates/route.ts` | `force-dynamic`, GET only, `?service=&from=&days=` → dates with a free slot |
+| `/api/availability/dates` | `src/app/(app)/api/availability/dates/route.ts` | `force-dynamic`, GET only, `?service=&from=&days=&option=` → dates with a free slot |
 | `/api/booking-requests` | `src/app/(app)/api/booking-requests/route.ts` | `force-dynamic`, POST only; the public widget's submit → `createBooking`. `/api/bookings` is Payload's own endpoint, used by the admin |
 | `/api/reviews` | `src/app/(app)/api/reviews/route.ts` | `force-dynamic`, POST only; per-IP rate limit (3/h) → `submitReview`; `201 {ok:true}` (also for a honeypot drop), `429` when limited |
 | `/api/reviews/withdraw` | `src/app/(app)/api/reviews/withdraw/route.ts` | `force-dynamic`, **POST only** (no GET, so a link preview can't erase) `{ token }` → `withdrawConsent`; `200 {ok:true}`, or the same neutral `404` for unknown/used/missing/malformed token |
@@ -94,9 +94,9 @@ Read **one** of these before writing the corresponding code type — don't read 
 | Slug | File | Key fields |
 |------|------|------------|
 | `users` | `src/collections/Users.ts` | `name`, `email`, `role` (admin\|staff) |
-| `services` | `src/collections/Services.ts` | `name`, `slug`, `price`, `priceVeneta` (Šiauliai), `priceFrom`, `priceTo`, `priceNote`, `duration` (min), `durationTo` + `order` (Vilnius), `description`, `shortDescription`, `icon`, `active` |
+| `services` | `src/collections/Services.ts` | `name`, `slug`, `price`, `priceVeneta` (Šiauliai), `priceFrom`, `priceTo`, `priceNote`, `duration` (min), `durationTo` + `order` (Vilnius), `options[]` + `optionsQuestion` (Vilnius: price and time by nail count, `src/lib/serviceOptions.ts`; once set they replace the service's own price and duration), `description`, `shortDescription`, `icon`, `active` |
 | `blog-posts` | `src/collections/BlogPosts.ts` | `title`, `slug` (auto), `body` (Lexical), `status` (published\|draft), `publishedAt` |
-| `bookings` | `src/collections/Bookings.ts` | `service` (rel), `date`, `timeSlot`, `endTime` (computed, nullable), `status` (pending\|confirmed\|rejected\|cancelled), `patientName/Phone/Email`, `gdprConsent` |
+| `bookings` | `src/collections/Bookings.ts` | `service` (rel), `serviceOption` + `serviceOptionPrice` + `serviceOptionDuration` (Vilnius: snapshot of the chosen option), `date`, `timeSlot`, `endTime` (computed: `durationOverride ?? serviceOptionDuration ?? service.duration`), `status` (pending\|confirmed\|rejected\|cancelled), `patientName/Phone/Email`, `gdprConsent` |
 | `availability-windows` | `src/collections/AvailabilityWindows.ts` | `date`, `startTime`, `endTime`, `note`, `createdBy` (rel → users) — open windows (**Darbo laikai**); default-closed availability model |
 | `audit-log` | `src/collections/AuditLog.ts` | `user` (rel), `action` (confirmed\|rejected\|cancelled\|rescheduled\|slot_blocked\|slot_unblocked), `booking` (rel, optional), `note` — **read-only in admin** |
 | `media` | `src/collections/Media.ts` | Upload collection, 5 MB limit, stored in `/public/media` |
@@ -131,7 +131,7 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 | `Gallery` | Photo gallery | `items?` (defaults to the Šiauliai photos) |
 | `vilnius/*` | **Vilnius (PODOTORIUM) homepage only** — `VilniusHomepage` (composition, rendered by `page.tsx` when `profile.key === 'vilnius'`), `VilniusHero`, `VilniusAbout`, `VilniusServices` (price table from the admin's `services`), `VilniusHowToBook`, `VilniusFaq`, `VilniusLocation` + `MapEmbed` (click-to-load Google map). Images in `public/images/vilnius/` | — |
 | `ReviewsSection` | Homepage "Atsiliepimai" — one column per active Specialistas (3 newest + count, "Visi N →" when > 3, write button), one-line disclosure link; async Server Component, rendered only under `profile.reviews` | none |
-| `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day (today included while it has later times), phone CTA when none; a 409 on submit returns to step 2 with fresh times | `services`, `preselectedSlug?`, `phone` |
+| `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day (today included while it has later times), phone CTA when none; a 409 on submit returns to step 2 with fresh times; a service with `options` asks which one before the date, and „Nežinau“ switches to the consultation | `services`, `preselectedSlug?`, `phone` |
 | `BookingActions` | Payload admin `AfterFields` — confirm/reject/cancel buttons | rendered via `admin.components.edit.AfterFields` in `Bookings` collection |
 | `ReviewActions` | Payload admin — Pašalinti (required ground select + optional note; the *Autoriaus atšaukimas* ground erases at once, with a confirm and no note) / Grąžinti (only within 30 days) / on a `removed` review, "Ištrinti dabar (autoriaus atšaukimas)"; hidden for non-admins and on reviews about the user's own Specialistas | `ui` field `reviewActions` in `Reviews` collection |
 | `GiftVoucherActions` | Payload admin — „Pažymėti apmokėtu“, „Panaudoti“, send/resend, „Atsisiųsti PDF“, „Atsisakyti pirkėjo prašymu“ and „Pažymėti grąžintu“ on a gift voucher, or why it can’t be used (`ui` field on `gift-vouchers`) | none (Payload hooks) |
@@ -201,12 +201,12 @@ isUpcoming(date: string, time: string, now?: Date): boolean     // false once th
 
 ### `src/lib/availability.ts`
 ```ts
-getAvailability(payload, date: string, serviceSlug: string, profile?, practitionerId?, now?: Date): Promise<AvailabilityResult>
+getAvailability(payload, date: string, serviceSlug: string, profile?, practitionerId?, now?: Date, optionLabel?): Promise<AvailabilityResult>
 // AvailabilityResult = { slots: { time: string, available: boolean }[] } | { error: string, status: 400|404 }
 ```
 Algorithm (**default-closed**): bookable slots come ONLY from open windows (`availability-windows`). For each window, candidate starts snap to the clock grid (multiples of `slotIntervalMinutes`); a slot is emitted when `[slot, slot+duration)` fits fully inside the window and overlaps no PENDING/CONFIRMED booking. Slots that have already started (clinic time) are left out, in both schedule modes. No windows on a date → no slots. `workingHours`/`openDays` no longer gate availability.
 ```ts
-getAvailableDates(payload, from: string, days: number, serviceSlug: string, profile?, practitionerId?, now?: Date): Promise<AvailableDatesResult>
+getAvailableDates(payload, from: string, days: number, serviceSlug: string, profile?, practitionerId?, now?: Date, optionLabel?): Promise<AvailableDatesResult>
 // AvailableDatesResult = { dates: string[] } | { error: string, status: 400|404 }
 ```
 Returns the dates in `[from, from+days)` that have ≥1 **free** slot for the service (batched — 2 queries, computed in memory; shares `computeDaySlots` with `getAvailability`). Powers the booking calendar: enable/accent only bookable days and auto-jump to the next open one.

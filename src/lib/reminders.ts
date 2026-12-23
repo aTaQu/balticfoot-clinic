@@ -3,6 +3,7 @@ import { formatDateLT } from './format'
 import { sendEmail } from './notifications/email'
 import type { Service } from '../../payload-types'
 import { resolveProfile, type ClinicProfile } from './profile'
+import { withOptionLabel } from './serviceOptions'
 
 export type RemindersResult = { sent: number; failed: number }
 
@@ -66,7 +67,7 @@ export async function sendReminders(
   for (const booking of bookings) {
     const serviceName =
       typeof booking.service === 'object'
-        ? (booking.service as Service).name
+        ? withOptionLabel((booking.service as Service).name, booking.serviceOption)
         : ''
 
     const formattedDate = formatDateLT(booking.date as string)

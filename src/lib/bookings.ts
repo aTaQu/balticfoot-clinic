@@ -4,8 +4,12 @@ import { findOrCreateClientForBooking } from './clients'
 import { formatDateLT } from './format'
 import { sendEmail } from './notifications/email'
 import { resolveProfile, type ClinicProfile } from './profile'
+import { findServiceOption, serviceOptions, withOptionLabel } from './serviceOptions'
+
 export interface CreateBookingInput {
   serviceSlug: string
+  /** The chosen option's label; required when the service has options. */
+  serviceOption?: string | null
   date: string         // YYYY-MM-DD
   timeSlot: string     // HH:MM  e.g. "10:00"
   patientName: string
@@ -51,6 +55,16 @@ export async function createBooking(
   })
   if (serviceResult.totalDocs === 0) return { error: 'Service not found', status: 404 }
   const service = serviceResult.docs[0]
+  const option = findServiceOption(service, input.serviceOption)
+  // Also catches a page opened before the options were added or renamed. The
+  // form shows this message to the patient.
+  if (!option && (input.serviceOption || serviceOptions(service).length > 0)) {
+    return {
+      error: 'Šios paslaugos kainos ką tik pasikeitė. Atnaujinkite puslapį ir pasirinkite iš naujo.',
+      status: 400,
+    }
+  }
+  const serviceName = withOptionLabel(service.name, option?.label)
 
   // --- Re-check availability (race condition guard) ---
   // Also what refuses a time that has already passed: getAvailability leaves
@@ -65,6 +79,7 @@ export async function createBooking(
     profile,
     practitioner ?? null,
     now,
+    option?.label ?? null,
   )
   if ('error' in availability) {
     return { error: availability.error, status: availability.status as 400 | 404 }
@@ -99,6 +114,8 @@ export async function createBooking(
     collection: 'bookings',
     data: {
       service: service.id,
+      // The Bookings hook adds the option's price and minutes from the service.
+      ...(option ? { serviceOption: option.label } : {}),
       date,
       timeSlot,
       // Backend-derived origin (ticket #18). The online widget path is the only
@@ -125,7 +142,7 @@ export async function createBooking(
   // Fire-and-forget: errors caught inside sendEmail, never throw
   if (patientEmail.trim()) void sendEmail('booking-received', patientEmail, {
     patientName,
-    serviceName: service.name,
+    serviceName,
     date: formattedDate,
     time: timeSlot,
     clinicPhone: settings.phone,
@@ -136,7 +153,7 @@ export async function createBooking(
       patientName,
       patientPhone,
       patientEmail,
-      serviceName: service.name,
+      serviceName,
       date: formattedDate,
       time: timeSlot,
       patientNotes,
@@ -148,7 +165,7 @@ export async function createBooking(
       id: booking.id,
       date,
       timeSlot,
-      serviceName: service.name,
+      serviceName,
     },
   }
 }

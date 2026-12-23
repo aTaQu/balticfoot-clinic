@@ -212,6 +212,58 @@
   color: var(--terra);
 }
 
+/* Step 1, second view: how many nails, or which */
+.optionList {
+  display: grid;
+  gap: 0.625rem;
+  max-width: 34rem;
+}
+.optionBtn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 0.15rem 1rem;
+  width: 100%;
+  padding: 0.875rem 1rem;
+  border: 1.5px solid rgba(107, 94, 82, 0.14);
+  border-radius: 12px;
+  background: var(--cream);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.optionBtn:hover { border-color: rgba(181, 103, 61, 0.4); }
+.optionBtn:focus-visible {
+  outline: 2px solid var(--terra);
+  outline-offset: 2px;
+}
+.optionBtn.selected {
+  border-color: var(--terra);
+  box-shadow: 0 0 0 3px rgba(181, 103, 61, 0.12);
+}
+.optionLabel { color: var(--soil); }
+.optionTime {
+  grid-row: 2;
+  font-size: 0.85rem;
+  color: var(--stone);
+}
+.optionPrice {
+  grid-row: 1 / span 2;
+  grid-column: 2;
+  align-self: center;
+  color: var(--terra);
+  white-space: nowrap;
+}
+.unknownNote {
+  margin-bottom: 1.25rem;
+  padding: 0.75rem 1rem;
+  border-radius: 10px;
+  background: rgba(138, 158, 140, 0.14);
+  font-size: 0.875rem;
+  color: var(--soil);
+}
+
 /* ── Step 2: date + time */
 .dtGrid {
   display: grid;

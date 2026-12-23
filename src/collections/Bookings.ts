@@ -2,6 +2,8 @@ import type { CollectionConfig, PayloadRequest } from 'payload'
 import { resolveProfile } from '../lib/profile'
 import { adminOnly } from '../lib/access'
 import { formatDateLT } from '../lib/format'
+import { findServiceOption, withOptionLabel } from '../lib/serviceOptions'
+import { formatFormPrice } from '../lib/servicePriceLabels'
 import { sendEmail } from '../lib/notifications/email'
 import {
   deriveBookingSource,
@@ -16,6 +18,15 @@ import { defaultBookingPractitioner, validateBookingPractitioner } from '../lib/
 // is registered ONLY under `multiPractitioner` (Vilnius) — Šiauliai never
 // references a practitioner and the column stays null on all its rows.
 const profile = resolveProfile()
+
+// Service options are Vilnius-only in the admin; hidden, not removed, so both
+// clinics keep one schema (as on `Services`).
+const hiddenOffVilnius = profile.key !== 'vilnius'
+
+/** The id of a relationship value, which may or may not be populated. */
+function relationId(value: unknown): unknown {
+  return value && typeof value === 'object' ? (value as { id: unknown }).id : value
+}
 
 export const Bookings: CollectionConfig = {
   slug: 'bookings',
@@ -42,6 +53,34 @@ export const Bookings: CollectionConfig = {
       relationTo: 'services' as any,
       required: true,
       label: 'Paslauga',
+    },
+    // Which of the service's options was chosen ("2 nagai"). Like the patient
+    // fields, a snapshot: the label, the price shown and the minutes reserved
+    // stay as they were when an option is later edited in the admin.
+    {
+      name: 'serviceOption',
+      type: 'text',
+      label: 'Variantas',
+      admin: {
+        hidden: hiddenOffVilnius,
+        components: { Field: '@/components/admin/ServiceOptionField#ServiceOptionField' },
+      },
+    },
+    {
+      name: 'serviceOptionPrice',
+      type: 'text',
+      label: 'Pacientui rodyta kaina',
+      admin: {
+        hidden: hiddenOffVilnius,
+        readOnly: true,
+        condition: (data) => Boolean(data?.serviceOptionPrice),
+      },
+    },
+    {
+      name: 'serviceOptionDuration',
+      type: 'number',
+      label: 'Varianto trukmė (min.)',
+      admin: { hidden: true },
     },
     // Vilnius-only: which practitioner the booking is for. The column is
     // nullable (#15 invariant) — null on every Šiauliai row — but the form
@@ -189,7 +228,8 @@ export const Bookings: CollectionConfig = {
     },
     // Optional per-booking duration override in minutes (ticket #18). The
     // manual-booking escape hatch for a walk-in that runs long or a quick
-    // follow-up. `endTime` is computed from `durationOverride ?? service.duration`.
+    // follow-up. `endTime` is computed from
+    // `durationOverride ?? serviceOptionDuration ?? service.duration`.
     // Null on every online/Šiauliai row, so inert there.
     {
       name: 'durationOverride',
@@ -301,15 +341,29 @@ export const Bookings: CollectionConfig = {
       },
     ],
     beforeChange: [
-      async ({ data, req }) => {
-        // --- endTime = start + (durationOverride ?? service.duration) ---
+      async ({ data, req, operation, originalDoc }) => {
+        // --- endTime = start + (durationOverride ?? option ?? service.duration) ---
         if (data.timeSlot && data.service) {
-          const serviceId = typeof data.service === 'object' ? data.service.id : data.service
+          const serviceId = relationId(data.service) as string | number
           try {
             // eslint-disable-next-line @typescript-eslint/no-explicit-any
           const service = await req.payload.findByID({ collection: 'services' as any, id: serviceId })
+            // Only when the choice itself changed, so confirming or moving a
+            // booking keeps the price and minutes it was made with.
+            if (
+              operation === 'create' ||
+              String(serviceId) !== String(relationId(originalDoc?.service)) ||
+              (data.serviceOption ?? null) !== (originalDoc?.serviceOption ?? null)
+            ) {
+              const option = findServiceOption(service, data.serviceOption)
+              data.serviceOption = option?.label ?? null
+              data.serviceOptionPrice = option ? formatFormPrice(option) : null
+              data.serviceOptionDuration = option?.duration ?? null
+            }
             const duration =
-              (data.durationOverride as number | null | undefined) ?? (service?.duration as number | undefined)
+              (data.durationOverride as number | null | undefined) ??
+              (data.serviceOptionDuration as number | null | undefined) ??
+              (service?.duration as number | undefined)
             if (duration) {
               const [hours, minutes] = (data.timeSlot as string).split(':').map(Number)
               const totalMinutes = hours * 60 + minutes + duration
@@ -345,7 +399,7 @@ export const Bookings: CollectionConfig = {
           const settings = await req.payload.findGlobal({ slug: 'clinic-settings' })
           void sendEmail('booking-confirmed', doc.patientEmail as string, {
             patientName: (doc.patientName as string) ?? '',
-            serviceName: (service?.name as string) ?? '',
+            serviceName: withOptionLabel((service?.name as string) ?? '', doc.serviceOption),
             date: formatDateLT(doc.date as string),
             time: doc.timeSlot as string,
             clinicPhone: settings.phone,

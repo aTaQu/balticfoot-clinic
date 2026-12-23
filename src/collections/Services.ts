@@ -1,6 +1,7 @@
 import type { CollectionConfig } from 'payload'
 import { resolveProfile } from '../lib/profile'
 import { adminOnly } from '../lib/access'
+import { DEFAULT_OPTIONS_QUESTION, hasDuplicateLabels } from '../lib/serviceOptions'
 
 // Per-clinic profile, resolved once at module load (same pattern as Bookings).
 const profile = resolveProfile()
@@ -21,6 +22,16 @@ function aboveFrom(fromField: 'price' | 'duration', message: string) {
     if (typeof value !== 'number' || (typeof from === 'number' && value <= from)) return message
     return true
   }
+}
+
+/** The shown lower end must be below the reserved time when set. */
+function belowDuration(value: unknown, options: { siblingData?: Record<string, unknown> }): true | string {
+  if (value === null || value === undefined || value === '') return true
+  const to = options?.siblingData?.duration
+  if (typeof value !== 'number' || value <= 0 || (typeof to === 'number' && value >= to)) {
+    return 'Trukmė „nuo“ turi būti trumpesnė už rezervuojamą trukmę.'
+  }
+  return true
 }
 
 export const Services: CollectionConfig = {
@@ -120,6 +131,83 @@ export const Services: CollectionConfig = {
         hidden: hiddenOffVilnius,
         description:
           'Neprivaloma, minutėmis. Užpildžius rodoma „30–60 min“. Rezervacijos laikas visada skaičiuojamas pagal „Trukmė“.',
+      },
+    },
+    // Price and time by the number or size of the nails. Once a service has any,
+    // both the price list and the booking form use them instead of the fields
+    // above, see `lib/serviceOptions.ts`.
+    {
+      name: 'options',
+      type: 'array',
+      label: 'Kainos pagal nagų skaičių ar dydį',
+      labels: { singular: 'Variantas', plural: 'Variantai' },
+      validate: (value: unknown) =>
+        Array.isArray(value) && hasDuplicateLabels(value)
+          ? 'Variantų pavadinimai turi skirtis.'
+          : true,
+      admin: {
+        hidden: hiddenOffVilnius,
+        description:
+          'Neprivaloma. Pridėjus variantų, registracijos forma paklausia, kurio reikia, o kainoraštyje kiekvienas rodomas atskira eilute. Tada paslaugos „Kaina“, „Trukmė“ ir pastaba pacientams neberodomos.',
+      },
+      fields: [
+        {
+          name: 'label',
+          type: 'text',
+          required: true,
+          label: 'Variantas',
+          admin: { description: 'Pvz. „2 nagai“ arba „Didelis nagas“.' },
+        },
+        {
+          type: 'row',
+          fields: [
+            { name: 'price', type: 'number', required: true, min: 0, label: 'Kaina' },
+            {
+              name: 'priceTo',
+              type: 'number',
+              label: 'Kaina iki',
+              validate: aboveFrom('price', 'Kaina „iki“ turi būti didesnė už kainą.'),
+              admin: { description: 'Kainoraštyje „120–140 €“, formoje „nuo 120 €“.' },
+            },
+          ],
+        },
+        { name: 'priceFrom', type: 'checkbox', defaultValue: false, label: 'Kaina „nuo“' },
+        {
+          name: 'priceNote',
+          type: 'text',
+          label: 'Pastaba po kainos',
+          admin: { description: 'Neprivaloma, pvz. „už nagą“.' },
+        },
+        {
+          type: 'row',
+          fields: [
+            {
+              name: 'durationFrom',
+              type: 'number',
+              label: 'Trukmė nuo',
+              validate: belowDuration,
+              admin: { description: 'Neprivaloma, minutėmis. Tik rodoma, pvz. „30–50 min“.' },
+            },
+            {
+              name: 'duration',
+              type: 'number',
+              required: true,
+              min: 1,
+              label: 'Rezervuojama trukmė',
+              admin: { description: 'Minutėmis. Tiek laiko užimama kalendoriuje.' },
+            },
+          ],
+        },
+      ],
+    },
+    {
+      name: 'optionsQuestion',
+      type: 'text',
+      label: 'Klausimas registracijos formoje',
+      admin: {
+        hidden: hiddenOffVilnius,
+        condition: (data) => Boolean(data?.options?.length),
+        description: `Neprivaloma. Palikus tuščią klausiama „${DEFAULT_OPTIONS_QUESTION}“`,
       },
     },
     {

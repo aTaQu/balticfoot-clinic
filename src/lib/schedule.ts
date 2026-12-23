@@ -4,6 +4,7 @@ import { resolveProfile, type ClinicProfile } from './profile'
 import { weekdayOf } from './availability'
 import { parseTimeToMinutes } from './time'
 import { relationshipId, type RelationshipValue } from './practitioners'
+import { withOptionLabel } from './serviceOptions'
 
 export interface ScheduledBooking {
   id: number
@@ -184,7 +185,7 @@ async function getWindowsSchedule(
     if (!day) continue
     const serviceName =
       b.service && typeof b.service === 'object'
-        ? (b.service as Service).name
+        ? withOptionLabel((b.service as Service).name, b.serviceOption)
         : ''
     day.bookings.push({
       id: b.id as number,
@@ -431,7 +432,7 @@ async function getGrafikasSchedule(
 
   const bookings: RawGrafikasBooking[] = (bookingsRes.docs as Booking[]).map((b) => {
     const serviceName =
-      b.service && typeof b.service === 'object' ? (b.service as Service).name : ''
+      b.service && typeof b.service === 'object' ? withOptionLabel((b.service as Service).name, b.serviceOption) : ''
     return {
       id: b.id as number,
       // `practitioner` exists on Bookings only under multiPractitioner; absent

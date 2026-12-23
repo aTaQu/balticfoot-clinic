@@ -1,6 +1,8 @@
+import { Fragment } from 'react'
 import Link from 'next/link'
 import type { Service } from '../../../payload-types'
-import { formatDurationLabel, formatPriceLabel } from '@/lib/servicePriceLabels'
+import { serviceOptions } from '@/lib/serviceOptions'
+import { formatDurationLabel, formatOptionDuration, formatPriceLabel } from '@/lib/servicePriceLabels'
 import styles from './VilniusServices.module.css'
 
 /**
@@ -8,7 +10,8 @@ import styles from './VilniusServices.module.css'
  * unlike Šiauliai's `Services`). Rendered from the admin's active `services`,
  * already sorted by `order`, so a price edited in /admin shows here on the next
  * page load and always matches the booking wizard. Each row links to the
- * booking page with the service preselected.
+ * booking page with the service preselected. A service priced by nail count or
+ * size gets a line per option under its name.
  */
 export default function VilniusServices({
   phone,
@@ -46,6 +49,37 @@ export default function VilniusServices({
           </thead>
           <tbody>
             {services.map((s) => {
+              const options = serviceOptions(s)
+              const book = (
+                <td className={styles.book}>
+                  <Link href={`/rezervacija?service=${s.slug}`} aria-label={`Registruotis: ${s.name}`}>
+                    Registruotis →
+                  </Link>
+                </td>
+              )
+              if (options.length > 0) {
+                return (
+                  <Fragment key={s.id}>
+                    <tr className={styles.optionsHead}>
+                      <th scope="row" colSpan={3} className={styles.name}>{s.name}</th>
+                      {book}
+                    </tr>
+                    {options.map((o) => {
+                      const price = formatPriceLabel(o)
+                      return (
+                        <tr key={o.label} className={styles.option}>
+                          <th scope="row" className={styles.optionName}>{o.label}</th>
+                          <td className={styles.duration}>{formatOptionDuration(o)}</td>
+                          <td className={styles.price} colSpan={2}>
+                            <span className={styles.amount}>{price.amount}</span>
+                            {price.note ? <span className={styles.optionNote}> {price.note}</span> : null}
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </Fragment>
+                )
+              }
               const price = formatPriceLabel(s)
               return (
                 <tr key={s.id}>
@@ -55,11 +89,7 @@ export default function VilniusServices({
                     <span className={styles.amount}>{price.amount}</span>
                     {price.note ? <span className={styles.priceNote}>{price.note}</span> : null}
                   </td>
-                  <td className={styles.book}>
-                    <Link href={`/rezervacija?service=${s.slug}`} aria-label={`Registruotis: ${s.name}`}>
-                      Registruotis →
-                    </Link>
-                  </td>
+                  {book}
                 </tr>
               )
             })}

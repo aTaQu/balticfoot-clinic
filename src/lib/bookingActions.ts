@@ -2,6 +2,7 @@ import type { Payload } from 'payload'
 import type { Booking, Service } from '../../payload-types'
 import { formatDateLT } from './format'
 import { sendEmail } from './notifications/email'
+import { withOptionLabel } from './serviceOptions'
 
 export type BookingActionResult =
   | { booking: { id: number; status: string } }
@@ -13,7 +14,7 @@ const AUDIT_LOG = 'audit-log' as const
 
 function resolveServiceName(booking: Booking): string {
   return typeof booking.service === 'object'
-    ? (booking.service as Service).name
+    ? withOptionLabel((booking.service as Service).name, booking.serviceOption)
     : ''
 }
 

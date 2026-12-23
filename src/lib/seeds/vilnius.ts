@@ -21,6 +21,7 @@ import { VILNIUS_RETIRED_SLUGS, VILNIUS_SERVICES } from '../services-catalog.vil
  *   nobody has edited the settings yet).
  * - Services: created from the price list only into an empty table, and
  *   never overwritten after that: the admin owns prices (see `seedServices`).
+ *   Prices by nail count were added to them once (see `seedServiceOptions`).
  * - Practitioners: Lilija is added; the two fictional demo practitioners are
  *   deactivated (not deleted — any test booking keeps its reference).
  */
@@ -233,6 +234,8 @@ async function seedServices(payload: Payload): Promise<void> {
         duration: s.duration,
         priceFrom: s.priceFrom ?? false,
         priceNote: s.priceNote,
+        options: s.options,
+        optionsQuestion: s.optionsQuestion,
         order: i + 1,
         icon: s.icon,
         active: true,
@@ -241,6 +244,54 @@ async function seedServices(payload: Payload): Promise<void> {
     created++
   }
   if (created > 0) payload.logger.info(`Vilnius services created: ${created}`)
+}
+
+/**
+ * One-time: the client's prices and times by nail count (2026-12-23), for the
+ * services that were already live. Runs only while no service has options, and
+ * in one transaction, so it is all or nothing and an option the admin edits or
+ * removes later stays that way (unless she removes every option of every
+ * service). Replaces the notes that carried these prices until now; names,
+ * order and all other services are left alone.
+ */
+export async function seedServiceOptions(payload: Payload): Promise<void> {
+  const withOptions = await payload.count({
+    collection: 'services',
+    where: { 'options.label': { exists: true } },
+  })
+  if (withOptions.totalDocs > 0) return
+
+  const transactionID = await payload.db.beginTransaction()
+  const req = transactionID ? { transactionID } : undefined
+  let updated = 0
+  try {
+    for (const s of VILNIUS_SERVICES) {
+      if (!s.options) continue
+      const res = await payload.update({
+        collection: 'services',
+        where: { slug: { equals: s.slug } },
+        data: {
+          options: s.options,
+          optionsQuestion: s.optionsQuestion ?? null,
+          price: s.price,
+          priceFrom: false,
+          priceTo: null,
+          priceNote: null,
+          duration: s.duration,
+          durationTo: null,
+        },
+        req,
+      })
+      // A bulk update reports a failed row instead of throwing.
+      if (res.errors.length > 0) throw new Error(`${s.slug}: ${res.errors[0].message}`)
+      updated += res.docs.length
+    }
+    if (transactionID) await payload.db.commitTransaction(transactionID)
+  } catch (err) {
+    if (transactionID) await payload.db.rollbackTransaction(transactionID)
+    throw err
+  }
+  if (updated > 0) payload.logger.info(`Vilnius service options added to ${updated} services`)
 }
 
 /** Lilija + her weekly schedule; the demo practitioners deactivated. */
@@ -343,6 +394,7 @@ export async function vilniusSeed(payload: Payload): Promise<void> {
   await seedClinicSettings(payload)
   await seedGiftVoucherSettings(payload)
   await seedServices(payload)
+  await seedServiceOptions(payload)
 
   // The photo upload goes to R2 on the live deploy. A failure there must not
   // crash-loop the site on boot; the step is idempotent, so the next boot

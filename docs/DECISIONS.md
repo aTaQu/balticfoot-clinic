@@ -704,3 +704,17 @@ The client's answers to two open questions. The first supersedes the G1 line tha
 - **A paid online order's amount stays locked**: it is what the buyer transferred, and what a refund would return.
 - **A correction isn't emailed automatically.** Staff resend the coupon; the earlier amount and name are not kept.
 - **"Per 2 darbo dienas" is one constant** (`COUPON_SENT_WITHIN`), used on the order page, in the terms and in the order email. Staff keep the promise by marking coupons paid in time; nothing reminds them.
+
+## Prices and times by nail count — implemented 2026-12-23
+
+The Vilnius client's prices and visit times for six services depend on how many nails are treated, or which. The form asked neither, so a patient saw too low a price and the calendar reserved too little time. Client approved the question and sent the prices and times.
+
+- **A list of options per service** (`services.options`: label, price, "nuo"/"iki", note, shown time, reserved time), not "first nail + each next nail". Her prices are tiers (1–2 / 3+), ranges and sizes (thumb / small nail), which no per-nail formula covers. The label is free text and identifies the option, so it must be unique within a service.
+- **The price list and the form read the same options.** The form shows a range as "nuo 120 €", the price list as "120–140 €" (client's request). Once a service has options, its own price, duration and note are not shown.
+- **The upper end of each time range is reserved** (client's request). The lower end is display only.
+- **A booking keeps the option's label, price and minutes**, so editing an option later doesn't move or reprice existing bookings. `durationOverride` still wins.
+- **Online, choosing an option is required**; the server refuses a booking without one, including from a page opened before the change. Staff may leave it empty, and then the service's own duration is reserved.
+- **"Nežinau" switches to the consultation** (`konsultacija`) and says so. It is hidden if that service isn't offered.
+- **A one-time seed step writes the client's options to the live services**, in one transaction and only while no service has any. It also clears the notes that carried these prices. Nothing else she edited in the admin is touched.
+- **Worked out from her message, to be confirmed by her:** correction systems for 2, 3 and 4+ nails (60 € and 30–45 min times the count); two big nails or two thumbs, where she gave a time but no price, show "100 € / 70 € už nagą"; one ingrown or damaged nail stays "nuo 60 €".
+- **Vilnius only.** The columns exist on both clinics (migration `20261223_120000.ts`, all nullable); the fields are hidden on Šiauliai.
