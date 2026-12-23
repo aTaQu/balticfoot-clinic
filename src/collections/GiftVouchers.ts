@@ -12,7 +12,7 @@ import { prepareNewVoucher } from '../lib/giftVoucherCreate'
  * migration chain and stays empty on a clinic with the flag off.
  *
  * Staff may create a coupon (a sale outside the site, or one from the register
- * kept before the site did this) and fix an unpaid order. Everything else —
+ * kept before the site did this) and fix mistakes until it is closed. Everything else —
  * status, number, dates, who did what — changes only through
  * `src/lib/giftVouchers.ts`, which writes via the local API and so bypasses the
  * locks below. Nothing is ever deleted here: it is the accounting trail.
@@ -27,15 +27,15 @@ const never = () => false
 const serverOnly = { create: never, update: never }
 /** Staff choose it when creating, never afterwards. */
 const createOnly = { update: never }
-/** Fixable while the order is unpaid; fixed once money has changed hands. */
-const whileUnpaid: { update: FieldAccess } = {
-  update: ({ doc }) => doc?.status === 'awaiting_payment',
-}
-
 const OPEN_STATUSES = ['awaiting_payment', 'active']
 /** Fixable until the coupon is used, expired, lapsed or withdrawn. */
 const whileOpen: { update: FieldAccess } = {
   update: ({ doc }) => OPEN_STATUSES.includes(doc?.status),
+}
+/** As above, but an online order's amount is fixed once paid: it is what the buyer transferred. */
+const amountFixable: { update: FieldAccess } = {
+  update: ({ doc }) =>
+    doc?.status === 'awaiting_payment' || (doc?.status === 'active' && doc?.source === 'staff'),
 }
 
 /** With the year: a coupon's dates are often in the next one. */
@@ -122,21 +122,27 @@ export const GiftVouchers: CollectionConfig = {
       type: 'number',
       required: true,
       label: 'Suma, €',
-      access: whileUnpaid,
+      access: amountFixable,
       validate: (value: unknown) => isWholeEuroAmount(value) || 'Įrašykite sumą sveikais eurais.',
-      admin: { step: 1 },
+      admin: {
+        step: 1,
+        description: 'Svetainėje užsakyto kupono sumos po apmokėjimo keisti nebegalima.',
+      },
     },
     {
       name: 'recipientName',
       type: 'text',
       label: 'Gavėjo vardas ir pavardė',
-      access: whileUnpaid,
+      access: whileOpen,
       validate: (value: unknown, { data, operation }: { data: Partial<Record<string, unknown>>; operation?: string }) => {
         const required = operation === 'create' || OPEN_STATUSES.includes(data?.status as string)
         if (required && !(typeof value === 'string' && value.trim())) return 'Įrašykite, kam skiriamas kuponas.'
         return true
       },
-      admin: { description: 'Taip, kaip turi būti užrašyta ant kupono.' },
+      admin: {
+        description:
+          'Taip, kaip turi būti užrašyta ant kupono. Jei taisote jau išsiųstą kuponą, išsaugokite ir išsiųskite jį dar kartą.',
+      },
     },
     {
       name: 'buyerName',

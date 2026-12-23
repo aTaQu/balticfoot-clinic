@@ -4,7 +4,7 @@ import {
 } from '@react-email/components'
 import GiftVoucherTerms from '@/components/GiftVoucherTerms'
 import { formatDateLT } from '../../format'
-import { formatEuros, formatIban } from '../../giftVoucherRules'
+import { COUPON_SENT_WITHIN, formatEuros, formatIban } from '../../giftVoucherRules'
 import type { GiftVoucherOrderEmailData } from '../types'
 import { emailStyles as s } from '../styles'
 import { resolveProfile } from '../../profile'
@@ -45,7 +45,7 @@ export function GiftVoucherOrderEmail({
               <Text style={s.detailRow}><strong>Suma:</strong> {formatEuros(amount)}</Text>
               <Text style={s.detailRow}><strong>Mokėjimo paskirtis:</strong> {reference}</Text>
             </Section>
-            <Text style={s.text}>Gavus apmokėjimą, kuponą atsiųsime el. paštu.</Text>
+            <Text style={s.text}>{`Gavus apmokėjimą, kuponą ${COUPON_SENT_WITHIN} atsiųsime el. paštu.`}</Text>
             <Text style={s.text}>
               Jei persigalvosite, sutarties galite atsisakyti iki {formatDateLT(withdrawalDate)}{' '}
               (imtinai): <Link href={withdrawalUrl} style={s.link}>Atsisakyti sutarties čia</Link>

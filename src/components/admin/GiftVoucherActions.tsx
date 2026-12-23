@@ -156,10 +156,16 @@ export function GiftVoucherActions() {
                 {couponSentAt ? 'Siųsti kuponą dar kartą' : 'Siųsti kuponą'}
               </button>
             )}
-            {/* The PDF shows nothing that is still editable, so unsaved changes don't matter. */}
-            <a href={`${base}/pdf`} download style={{ ...button('plain'), cursor: 'pointer', opacity: 1 }}>
-              Atsisiųsti PDF
-            </a>
+            {/* The PDF prints the saved amount and recipient, so it waits for unsaved changes too. */}
+            {modified ? (
+              <button type="button" disabled style={button('plain')}>
+                Atsisiųsti PDF
+              </button>
+            ) : (
+              <a href={`${base}/pdf`} download style={{ ...button('plain'), cursor: 'pointer', opacity: 1 }}>
+                Atsisiųsti PDF
+              </a>
+            )}
           </>
         )}
         {refundOwed && (

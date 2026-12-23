@@ -54,6 +54,7 @@ describe('gift voucher terms', () => {
       expect(text).toContain(value)
     }
     expect(text).toContain('2097 m. birželio 30 d.')
+    expect(text).toContain('per 2 darbo dienas')
   })
 
   it('leave the date out, rather than show a blank, when none is set', () => {

@@ -2,6 +2,7 @@ import type { Payload } from 'payload'
 import { SITE_URL } from './constants'
 import { formatDateLT } from './format'
 import {
+  COUPON_SENT_WITHIN,
   LAPSE_DAYS,
   ONLINE_AMOUNT_MAX,
   ONLINE_AMOUNT_MIN,
@@ -91,7 +92,7 @@ export function giftVoucherTerms(v: GiftVoucherTermsValues): TermsSection[] {
             `Apmokėkite banko pavedimu per ${PAYMENT_DAYS} dienas nuo užsakymo. Mokėjimo paskirtyje įrašykite kupono numerį.`,
           ],
           [`Jei per ${LAPSE_DAYS} dienų nuo užsakymo apmokėjimo negauname, užsakymas nustoja galioti.`],
-          ['Gavę apmokėjimą, kuponą atsiųsime jūsų nurodytu el. paštu.'],
+          [`Gavę apmokėjimą, kuponą ${COUPON_SENT_WITHIN} atsiųsime jūsų nurodytu el. paštu.`],
           ['Jei reikia sąskaitos faktūros, parašykite mums: ', email, '.'],
         ),
       ],

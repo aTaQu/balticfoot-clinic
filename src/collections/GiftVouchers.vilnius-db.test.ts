@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { getPayload, type Payload } from 'payload'
 import configPromise from '@payload-config'
-import { redeemGiftVoucher } from '../lib/giftVouchers'
+import { markGiftVoucherPaid, redeemGiftVoucher } from '../lib/giftVouchers'
 import { storedDay, vilniusDay } from '../lib/giftVoucherRules'
 import { vilniusSeed } from '../lib/seeds/vilnius'
 
@@ -139,10 +139,22 @@ describe('changing a coupon in the admin', () => {
     await expect(edit(v.id, { recipientName: '' })).rejects.toThrow()
   })
 
-  it('locks the amount and recipient once paid', async () => {
+  it('allows a mistake in a coupon staff entered to be fixed until it is used', async () => {
     const v = await sell()
+    await edit(v.id, { amount: 85, recipientName: 'Rūta Kazlauskienė' })
+    expect(await read(v.id)).toMatchObject({ status: 'active', amount: 85, recipientName: 'Rūta Kazlauskienė' })
+    await expect(edit(v.id, { recipientName: '' })).rejects.toThrow()
+
+    await redeemGiftVoucher(payload, v.id, staff.id)
     await edit(v.id, { amount: 500, recipientName: 'Kita Gavėja' }).catch(() => undefined)
-    expect(await read(v.id)).toMatchObject({ amount: 60, recipientName: 'Rūta Žukauskienė' })
+    expect(await read(v.id)).toMatchObject({ amount: 85, recipientName: 'Rūta Kazlauskienė' })
+  })
+
+  it('keeps the amount of a paid online order, but lets the recipient be fixed', async () => {
+    const v = await order({ buyerEmail: null })
+    await markGiftVoucherPaid(payload, v.id, staff.id)
+    await edit(v.id, { amount: 500, recipientName: 'Rūta Kazlauskienė' })
+    expect(await read(v.id)).toMatchObject({ status: 'active', amount: 60, recipientName: 'Rūta Kazlauskienė' })
   })
 
   it('allows the buyer to be fixed until the coupon is closed', async () => {

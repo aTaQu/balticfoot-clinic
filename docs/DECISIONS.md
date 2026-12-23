@@ -695,3 +695,12 @@ First build ticket of spec #61 (decisions on map #54, tickets #55–#60): the co
 - **It names the seller as responsible for this data** when the settings do: the coupons are sold by a person, not by the clinic brand in section 1.
 - **The coupon PDF now carries a privacy line**, as #55 decided. G4 had left it out. The recipient never sees the order page, so it is the only place they can be told.
 - **The six-month period covers the site's records only.** Order and alert emails stay in the clinic's mailbox until someone deletes them.
+
+## Gift vouchers: correcting a paid coupon, and the sending time — implemented 2026-12-23
+
+The client's answers to two open questions. The first supersedes the G1 line that locks the amount and recipient once a coupon is paid.
+
+- **The recipient can be fixed until the coupon is used, expired or withdrawn.** The amount too, on a coupon staff entered.
+- **A paid online order's amount stays locked**: it is what the buyer transferred, and what a refund would return.
+- **A correction isn't emailed automatically.** Staff resend the coupon; the earlier amount and name are not kept.
+- **"Per 2 darbo dienas" is one constant** (`COUPON_SENT_WITHIN`), used on the order page, in the terms and in the order email. Staff keep the promise by marking coupons paid in time; nothing reminds them.

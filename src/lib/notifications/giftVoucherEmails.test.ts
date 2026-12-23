@@ -45,7 +45,7 @@ describe('gift voucher emails', () => {
     const { subject, html, text } = await sent('gift-voucher-order', 'ieva@example.lt', ORDER)
     expect(subject).toBe('Dovanų kupono užsakymas PD-2099-001')
     for (const part of ['60 €', 'Vardenė Pavardenė', 'LT12 1000 0111 0100 1000', 'Dovanų kuponas PD-2099-001',
-      'Rūta Žukauskienė', '2099 m. sausio 12 d.', '2099 m. sausio 19 d.', '2099 m. birželio 30 d.']) {
+      'Rūta Žukauskienė', '2099 m. sausio 12 d.', '2099 m. sausio 19 d.', '2099 m. birželio 30 d.', 'kuponą per 2 darbo dienas atsiųsime']) {
       expect(text).toContain(part)
     }
     for (const section of TERMS) expect(text).toContain(section.heading)

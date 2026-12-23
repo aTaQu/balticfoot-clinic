@@ -4,6 +4,7 @@ import { useState, type FormEvent } from 'react'
 import { formatDateLT } from '@/lib/format'
 import type { GiftVoucherOrder } from '@/lib/giftVoucherOrder'
 import {
+  COUPON_SENT_WITHIN,
   ONLINE_AMOUNT_MAX,
   ONLINE_AMOUNT_MIN,
   PAYMENT_DAYS,
@@ -130,8 +131,8 @@ export default function OrderForm({ amounts, covers, validUntil, clinicEmail }: 
   return (
     <form className={form.form} onSubmit={handleSubmit} noValidate>
       <p className={form.intro}>
-        Dovanų kuponas skirtas {covers}. Pasirinkite sumą, apmokėkite banko pavedimu, ir kuponą
-        atsiųsime jums el. paštu.
+        Dovanų kuponas skirtas {covers}. Pasirinkite sumą, apmokėkite banko pavedimu, ir gavę
+        apmokėjimą kuponą {COUPON_SENT_WITHIN} atsiųsime jums el. paštu.
       </p>
 
       <fieldset
@@ -264,7 +265,7 @@ function Confirmation({ order }: { order: GiftVoucherOrder }) {
       </h2>
       <p>
         Apmokėkite pavedimu iki <strong>{formatDateLT(order.paymentDueDate)}</strong> Gavus
-        apmokėjimą, kuponą atsiųsime el. paštu.
+        apmokėjimą, kuponą {COUPON_SENT_WITHIN} atsiųsime el. paštu.
       </p>
       <section className={styles.box} aria-label="Mokėjimo duomenys">
         <dl>

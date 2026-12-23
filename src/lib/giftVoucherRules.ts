@@ -53,6 +53,8 @@ export const LAPSE_DAYS = 14
 /** The legal right to withdraw, and the time to refund after a withdrawal. */
 export const WITHDRAWAL_DAYS = 14
 export const REFUND_DAYS = 14
+/** How soon a paid coupon is emailed: the client's promise (2026-12-23), kept by hand. */
+export const COUPON_SENT_WITHIN = 'per 2 darbo dienas'
 
 /** Sales stop when the valid-until date is closer than this (#59). */
 export const MIN_DAYS_TO_USE = 30
