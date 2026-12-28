@@ -3,6 +3,8 @@ import type { Payload } from 'payload'
 import type { Booking, Service } from '../../payload-types'
 import { formatDateLT } from './format'
 import { sendEmail } from './notifications/email'
+import { isUpcoming } from './clinicTime'
+import { withOptionLabel } from './serviceOptions'
 
 /**
  * Patient self-service confirm/cancel (map #14 / SMS phase, Option A — link-only).
@@ -61,8 +63,10 @@ export function generateActionToken(): string {
   return randomBytes(18).toString('base64url')
 }
 
-function resolveServiceName(booking: Booking): string {
-  return typeof booking.service === 'object' ? (booking.service as Service).name : ''
+export function resolveServiceName(booking: Booking): string {
+  return typeof booking.service === 'object'
+    ? withOptionLabel((booking.service as Service).name, booking.serviceOption)
+    : ''
 }
 
 /**
@@ -84,6 +88,11 @@ export async function applyPatientReply(
     return { outcome: 'noop', status: 'unknown' }
   }
   if (!booking) return { outcome: 'noop', status: 'unknown' }
+
+  // The link outlives the visit: a tap after it started must not cancel a past booking.
+  if (!isUpcoming(booking.date.split('T')[0], booking.timeSlot)) {
+    return { outcome: 'noop', status: booking.status }
+  }
 
   const effect = resolvePatientReplyEffect(booking.status, action)
   if (effect === 'noop') return { outcome: 'noop', status: booking.status }

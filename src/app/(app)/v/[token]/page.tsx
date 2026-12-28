@@ -2,11 +2,14 @@ import { notFound } from 'next/navigation'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 import { resolveProfile } from '@/lib/profile'
-import { findBookingByToken } from '@/lib/patientBookingReply'
+import { findBookingByToken, resolveServiceName } from '@/lib/patientBookingReply'
 import { formatDateLT } from '@/lib/format'
 import { SmsActionButtons } from '@/components/SmsActionButtons'
 
 export const dynamic = 'force-dynamic'
+
+// The token is in the address: keep it out of search results and referrers.
+export const metadata = { robots: { index: false }, referrer: 'no-referrer' as const }
 
 /**
  * Tokenised patient confirm/cancel page (SMS phase, Vilnius). Reached from the
@@ -26,8 +29,7 @@ export default async function SmsActionPage({
   const booking = await findBookingByToken(payload, token)
   if (!booking) notFound()
 
-  const serviceName =
-    typeof booking.service === 'object' ? booking.service.name : ''
+  const serviceName = resolveServiceName(booking)
   const settings = await payload.findGlobal({ slug: 'clinic-settings' })
 
   return (

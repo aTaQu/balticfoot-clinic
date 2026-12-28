@@ -7,20 +7,24 @@ import styles from './PrivatumoPage.module.css'
 import { SITE_URL } from '@/lib/constants'
 import { resolveProfile } from '@/lib/profile'
 import ReviewsPrivacySection from './ReviewsPrivacySection'
+import GiftVouchersPrivacySection from './GiftVouchersPrivacySection'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Privatumo politika — Baltic Foot',
-  alternates: { canonical: `${SITE_URL}/privatumo-politika/` },
+export function generateMetadata(): Metadata {
+  return {
+    title: `Privatumo politika — ${resolveProfile().site.brandName}`,
+    alternates: { canonical: `${SITE_URL}/privatumo-politika` },
+  }
 }
 
 export default async function PrivatumoPage() {
   const payload = await getPayload({ config: configPromise })
   const settings = await payload.findGlobal({ slug: 'clinic-settings' })
   const openDays = (settings.openDays ?? []) as string[]
-  // Reviews section (and the renumbering of "Kontaktai") only where reviews are on.
-  const showReviews = resolveProfile().reviews
+  // Each section shows only where its feature is on; "Kontaktai" comes last.
+  const { reviews: showReviews, giftCards, site } = resolveProfile()
+  const giftVouchersNumber = showReviews ? 9 : 8
 
   return (
     <>
@@ -31,12 +35,14 @@ export default async function PrivatumoPage() {
               <h1>Privatumo politika</h1>
               <p className={styles.updated}>
                 Paskutinį kartą atnaujinta:{' '}
-                {showReviews ? '2026 m. gruodžio 14 d.' : '2026 m. kovo 30 d.'}
+                {giftCards
+                  ? '2026 m. gruodžio 22 d.'
+                  : showReviews ? '2026 m. gruodžio 14 d.' : '2026 m. kovo 30 d.'}
               </p>
 
               <h2>1. Duomenų valdytojas</h2>
               <p>
-                Baltic Foot podologijos kabinetai, veikiantys adresu {settings.address}.<br />
+                {site.dataController} adresu {settings.address}.<br />
                 Kontaktinis el. paštas: <a href={`mailto:${settings.email}`}>{settings.email}</a>
               </p>
 
@@ -94,8 +100,15 @@ export default async function PrivatumoPage() {
               </p>
 
               {showReviews && <ReviewsPrivacySection number={8} email={settings.email} />}
+              {giftCards && (
+                <GiftVouchersPrivacySection
+                  number={giftVouchersNumber}
+                  email={settings.email}
+                  sellerIdentity={settings.giftVouchers?.sellerIdentity}
+                />
+              )}
 
-              <h2>{showReviews ? 9 : 8}. Kontaktai ir skundai</h2>
+              <h2>{giftVouchersNumber + (giftCards ? 1 : 0)}. Kontaktai ir skundai</h2>
               <p>
                 Klausimais dėl asmens duomenų tvarkymo kreipkitės el. paštu{' '}
                 <a href={`mailto:${settings.email}`}>{settings.email}</a>. Jei manote, kad

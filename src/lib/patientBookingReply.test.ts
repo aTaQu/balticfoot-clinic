@@ -88,7 +88,7 @@ describe('applyPatientReply', () => {
   it('cancel on a confirmed booking → cancelled + reason + NO audit row + patient & owner emails', async () => {
     const booking = baseBooking()
     const payload = fakePayload(booking)
-    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await applyPatientReply(payload as any, 1, 'cancel')
@@ -108,7 +108,7 @@ describe('applyPatientReply', () => {
   it('confirm on a confirmed booking → acknowledged, stamps patientConfirmedAt, no status change, no audit, no email', async () => {
     const booking = baseBooking()
     const payload = fakePayload(booking)
-    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await applyPatientReply(payload as any, 1, 'confirm')
@@ -120,10 +120,20 @@ describe('applyPatientReply', () => {
     expect(spy).not.toHaveBeenCalled()
   })
 
+  it('changes nothing once the visit has started', async () => {
+    const payload = fakePayload({ ...baseBooking(), date: '2020-01-15T00:00:00.000Z' })
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect((await applyPatientReply(payload as any, 1, 'cancel')).outcome).toBe('noop')
+    expect(payload.updates).toHaveLength(0)
+    expect(spy).not.toHaveBeenCalled()
+  })
+
   it('no-ops on an already-cancelled booking (no update, no audit, no email)', async () => {
     const booking = { ...baseBooking(), status: 'cancelled' }
     const payload = fakePayload(booking)
-    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await applyPatientReply(payload as any, 1, 'cancel')

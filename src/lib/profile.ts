@@ -33,6 +33,18 @@ export type SeedFn = (payload: Payload) => Promise<void>
 /** Per-clinic identity / advertising defaults. */
 export interface ClinicSite {
   clinicName: string
+  /** Short brand used in patient emails and page titles (`clinicName` can carry
+   *  a tagline, e.g. "PODOTORIUM - pėdų sanatorija"). */
+  brandName: string
+  /** City, nominative ("Šiauliai"). */
+  city: string
+  /** What the clinic calls itself, in the two cases the email copy needs. */
+  venue: { nominative: string; locative: string }
+  /** Opens section 1 of the privacy policy, before „adresu …“. Carries its own
+   *  „veikiantis/veikiantys“, which has to agree with the name. */
+  dataController: string
+  /** Meta description of `/blog`. */
+  blogDescription: string
   siteUrl: string
   /** Advertised contact phone (footer "our hours" / marketing copy). */
   advertisedPhone: string
@@ -47,6 +59,17 @@ export interface ClinicSite {
   metaTitle: string
   /** Root document meta description (same file / rationale as metaTitle). */
   metaDescription: string
+  /** Optional root `<meta name="keywords">`. Unset → no keywords tag (Šiauliai
+   *  never had one, so leaving it unset keeps its `<head>` unchanged). */
+  metaKeywords?: string[]
+  /** "Atidaryti žemėlapyje" link in the homepage Contact section. Previously
+   *  hardcoded to the Šiauliai map in `Contact.tsx`. */
+  mapUrl: string
+  /** Text wordmark shown instead of the Baltic Foot logo image in the nav and
+   *  footer. Unset → the Baltic Foot logo/markup, unchanged (Šiauliai). */
+  wordmark?: { name: string; tagline: string }
+  /** Footer brand blurb. Unset → the original Šiauliai tagline. */
+  footerTagline?: string
 }
 
 export interface ClinicProfile {
@@ -64,6 +87,11 @@ export interface ClinicProfile {
    *  at a `practitioners` record, so this also registers `practitioners` (see
    *  `registersPractitioners`). */
   reviews: boolean
+  /** Gift vouchers (Dovanų kuponai, spec #61), or `false`. On means the register
+   *  exists; the public pages also wait for the payment and seller details in
+   *  ClinicSettings. `numberPrefix` starts every coupon number (PD-2026-001). `covers` completes „Kuponas skirtas …“
+   *  (dative) wherever a coupon says what it can be used for. */
+  giftCards: { numberPrefix: string; covers: string } | false
   seed: SeedFn
   site: ClinicSite
 }
@@ -81,9 +109,16 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     clients: false,
     sms: false,
     reviews: true,
+    giftCards: false,
     seed: siauliaiSeed,
     site: {
       clinicName: 'Baltic Foot',
+      brandName: 'Baltic Foot',
+      city: 'Šiauliai',
+      venue: { nominative: 'podologijos klinika', locative: 'podologijos klinikoje' },
+      dataController: 'Baltic Foot podologijos kabinetai, veikiantys',
+      blogDescription:
+        'Patarimai pėdų sveikatai, procedūrų aprašymai ir naujienos iš Baltic Foot podologijos klinikos Šiauliuose.',
       // The live Šiauliai canonical domain (docs/current-phase.md, .env.example,
       // the Resend sender, the seeds). NOT the "balticfoot.lt" brand name — that
       // was never the live domain, and SITE_URL falling back here must reproduce
@@ -97,6 +132,8 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
       metaTitle: 'Baltic Foot — Venetos Liaudanskienės podologijos kabinetai',
       metaDescription:
         'Profesionali podologijos priežiūra Lietuvoje. Saugus aparatinis pedikiūras, įaugusio nago korekcija Titano Siūlu, probleminių pėdų procedūros. Registruokitės: +370 699 80980',
+      // Verbatim the link previously hardcoded in Contact.tsx.
+      mapUrl: 'https://share.google/1uisUCxxuErwNiKbh',
     },
   },
   vilnius: {
@@ -114,17 +151,62 @@ export const profiles: Record<ClinicKey, ClinicProfile> = {
     // Off until the clinic switches reviews on — a flag flip: its practitioners
     // (with photos) are already the review targets.
     reviews: false,
+    giftCards: {
+      numberPrefix: 'PD',
+      // The client's answer (#59): her services only, not the centre's in general.
+      covers: 'specialistės Lilijos Piruškos teikiamoms podologijos paslaugoms',
+    },
     seed: vilniusSeed,
     site: {
-      clinicName: 'Baltic Foot Vilnius',
-      siteUrl: 'https://www.podologija-vilnius.lt',
-      advertisedPhone: '',
-      senderEmail: 'info@podologija-vilnius.lt',
-      metaTitle: 'Baltic Foot Vilnius — podologijos kabinetai',
+      // The client's content doc (2026-12-08): the Vilnius centre is branded
+      // PODOTORIUM, a Baltic Foot centre. Copy below is the doc's, verbatim.
+      clinicName: 'PODOTORIUM - pėdų sanatorija',
+      brandName: 'PODOTORIUM',
+      city: 'Vilnius',
+      venue: { nominative: 'podologijos centras', locative: 'podologijos centre' },
+      dataController: 'PODOTORIUM podologijos centras, veikiantis',
+      blogDescription:
+        'Patarimai pėdų sveikatai, procedūrų aprašymai ir naujienos iš PODOTORIUM podologijos centro Vilniuje.',
+      siteUrl: 'https://www.podotorium.lt',
+      advertisedPhone: '+370 645 68691',
+      senderEmail: 'info@podotorium.lt',
+      metaTitle: 'Podologas Vilniuje | PODOTORIUM - pėdų sanatorija',
       metaDescription:
-        'Profesionali podologijos priežiūra Vilniuje. Aparatinis pedikiūras, įaugusio nago korekcija, probleminių pėdų procedūros. Registruokitės internetu.',
+        'Podologijos centras Vilniuje, Linkmenų g. 13. Probleminių pėdų ir odos priežiūra. Įaugusių ir grybelio pažeistų nagų priežiūra. Nuospaudų šalinimas. Registracija internetu ir telefonu.',
+      metaKeywords: [
+        'podologas Vilnius',
+        'podologijos klinika Vilnius',
+        'medicininis pedikiūras Vilnius',
+        'gydomasis pedikiūras Vilniuje',
+        'pedikiūras Vilnius',
+        'nagų grybelio gydymas Vilnius',
+        'grybelio pažeistų nagų pedikiūras',
+        'įaugęs nagas gydymas Vilnius',
+        'nuospaudų šalinimas Vilnius',
+        'mozolių gydymas Vilniuje',
+        'pėdų priežiūra Vilnius',
+        'probleminių pėdų pedikiūras',
+        'pėdų priežiūros centras Vilnius',
+        'higieninis pedikiūras Vilnius',
+        'podologas Šnipiškės',
+      ],
+      mapUrl: 'https://maps.app.goo.gl/jMJA38u7oLrYrTjp7',
+      wordmark: { name: 'PODOTORIUM', tagline: 'Pėdų sanatorija' },
+      footerTagline:
+        'Podologijos centras Vilniuje, priklausantis Baltic Foot. Profesionali pėdų, nagų ir odos priežiūra Linkmenų g. 13.',
     },
   },
+}
+
+/**
+ * Clinic line for the booking wizard's confirmation summary: the wordmark
+ * ("PODOTORIUM — pėdų sanatorija"), or undefined for a clinic without one,
+ * which keeps the wizard's Šiauliai default.
+ */
+export function bookingClinicLabel(site: Pick<ClinicSite, 'wordmark'>): string | undefined {
+  return site.wordmark
+    ? `${site.wordmark.name} — ${site.wordmark.tagline.toLocaleLowerCase('lt')}`
+    : undefined
 }
 
 /**

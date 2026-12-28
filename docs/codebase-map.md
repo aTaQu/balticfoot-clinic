@@ -13,7 +13,7 @@ Read **one** of these before writing the corresponding code type — don't read 
 |------|-----------|--------------------|
 | New lib helper | `src/lib/bookingActions.ts` | Result-type union, typed collection constants, fire-and-forget notifications |
 | New admin API route | `src/app/(app)/api/admin/bookings/[id]/confirm/route.ts` | `parseAdminRequest` usage, thin handler pattern |
-| New public API route | `src/app/(app)/api/bookings/route.ts` | Input validation, `force-dynamic`, error shape |
+| New public API route | `src/app/(app)/api/booking-requests/route.ts` | Input validation, `force-dynamic`, error shape. Never put one at `/api/<collection slug>` (see gotchas) |
 | New AfterFields widget | `src/components/admin/BookingActions.tsx` | `useDocumentInfo`, inline styles (not Tailwind), `router.refresh()` |
 | New AfterDashboard widget | `src/components/admin/WeekSchedule.tsx` | `useEffect` fetch with `AbortController`, inline styles, registered via `admin.components.afterDashboard` + `importMap.ts` |
 | Integration test | `src/lib/bookingActions.test.ts` | `beforeAll` payload init, `afterEach` cleanup, far-future dates |
@@ -28,12 +28,14 @@ Read **one** of these before writing the corresponding code type — don't read 
 - **Collection slug type casts** — Payload's generated `CollectionSlug` type may not include new collections until `generate:types` runs. Use typed constants: `const BOOKINGS = 'bookings' as const` then `collection: BOOKINGS as any`.
 - **Payload relationship depth** — `payload.find()` defaults to `depth: 2`, returning full nested objects. Use `depth: 0` when you only need IDs (e.g. asserting `log.user === userId` in tests).
 - **Notification env is read lazily** — `notifications/email.ts` and `notifications/sms.ts` both read `BREVO_API_KEY` (one Brevo account for email + SMS) inside the send function (not at module load), so importing them needs no env. Tests mock `sendEmail`/`sendSms` rather than hitting a provider. (Email migrated from Resend to Brevo; the old `RESEND_API_KEY`-at-import gotcha no longer applies.)
+- **Two test runs** — `npm test` is Šiauliai; `npm run test:vilnius` runs `*.vilnius-db.test.ts` as Vilnius against its own DB (`podologija_vilnius_test`, override with `VILNIUS_TEST_DATABASE_URI`). Run both.
 - **`slotIntervalMinutes` is a string** — stored as `'30'`/`'60'` select in Postgres. Always `parseInt()` before arithmetic.
 - **`endTime` on Bookings** — computed server-side via `beforeChange` hook, typed `string | null`. Null-guard with `flatMap` or `??` before use.
 - **Admin UI styling** — Payload admin doesn't reliably pick up Tailwind classes. Use inline `style={{ }}` with `var(--theme-*)` CSS variables (see `BookingActions.tsx`).
 - **`formatDateLT`** — lives in `src/lib/format.ts`. Don't add it elsewhere.
 - **CRLF on this devcontainer** — WSL2/Windows writes CRLF to the working tree. `.gitattributes` normalises on commit. Always `git add <specific files>` — never `git add .` — to avoid staging line-ending-only noise.
 
+- **Never add a route at a collection's URL** — Payload's REST API is the catch-all `/api/[...slug]`, and Next prefers a more specific file, so `src/app/(app)/api/<slug>/route.ts` takes that collection's list, create and bulk operations away from the admin. `src/app/(app)/api/routeShadowing.test.ts` fails on it. `/api/reviews` is the one exception: Payload denies every write on `reviews`.
 - **Dev/test DB syncs via Payload `push`, not the migration chain** — booting payload (incl. vitest) reconciles schema via dev push. A collection rename/drop makes push ask an **interactive** "create or rename?" question that **hangs** under `docker exec` (no TTY). To land a schema change for the test loop, apply the transition SQL directly (`psql`, mirroring Payload's deterministic table/index naming) so push sees no diff — then commit a hand-written migration file (modelled on an existing one) as the **prod** artifact. The migration files are for prod (`payload migrate`); they are not what syncs the dev DB.
 
 ---
@@ -46,30 +48,40 @@ Read **one** of these before writing the corresponding code type — don't read 
 | `/paslaugos/[slug]` | `src/app/(app)/paslaugos/[slug]/page.tsx` | Dynamic (`force-dynamic`) |
 | `/blog` | `src/app/(app)/blog/page.tsx` | Dynamic (fetches published posts) |
 | `/blog/[slug]` | `src/app/(app)/blog/[slug]/page.tsx` | Dynamic (`force-dynamic`), 404 on draft/missing |
-| `/privatumo-politika` | `src/app/(app)/privatumo-politika/page.tsx` | Dynamic (`force-dynamic`), Lithuanian GDPR policy |
-| `/sitemap.xml` | `src/app/sitemap.ts` | Auto-generated; active services + published posts (+ `/atsiliepimai` when `profile.reviews`) |
+| `/privatumo-politika` | `src/app/(app)/privatumo-politika/page.tsx` | Dynamic (`force-dynamic`), Lithuanian GDPR policy; reviews and gift voucher sections (colocated) where those features are on |
+| `/sitemap.xml` | `src/app/sitemap.ts` | Auto-generated; active services + published posts (+ `/atsiliepimai` when `profile.reviews`, `/dovanu-kuponai` while gift vouchers are on sale) |
 | `/robots.txt` | `src/app/robots.ts` | Allow all, disallow `/admin` |
 | `/rezervacija` | `src/app/(app)/rezervacija/page.tsx` | Dynamic, reads `?service=` param |
 | `/atsiliepimai` | `src/app/(app)/atsiliepimai/page.tsx` (+ colocated `ReviewsDisclosure.tsx`, `page.module.css`) | Dynamic (`force-dynamic`); published reviews per active Specialistas, 10/page, `?<firstname>=N` paging per Specialistas, anchors `#kaip-tvarkome` + `#specialistas-<id>`; indexable, in sitemap + footer; 404 unless `profile.reviews` |
 | `/atsiliepimai/rasyti` | `src/app/(app)/atsiliepimai/rasyti/page.tsx` (+ colocated `ReviewForm.tsx`) | Dynamic; review form, `?specialistas=<practitioner id>` preselects; 404 unless `profile.reviews` |
 | `/atsiliepimai/atsaukti-sutikima` | `src/app/(app)/atsiliepimai/atsaukti-sutikima/page.tsx` (+ colocated `WithdrawConsent.tsx`) | Dynamic, `noindex`, `no-referrer`; Sutikimo atšaukimas page linked from the receipt email. Token is in the URL **fragment** (`#<token>`), read client-side; opening the page erases nothing — only the confirm button POSTs to `/api/reviews/withdraw`; 404 unless `profile.reviews` |
+| `/dovanu-kuponai` | `src/app/(app)/dovanu-kuponai/page.tsx` (+ colocated `OrderForm.tsx`) | Dynamic, indexable; order form and payment confirmation; 404 unless `loadGiftVoucherOffer` finds sales open |
+| `/dovanu-kuponai/taisykles` | `src/app/(app)/dovanu-kuponai/taisykles/page.tsx` | Dynamic; gift voucher terms; 404 unless `profile.giftCards` and `giftVouchers.sellerIdentity` are set |
+| `/dovanu-kuponai/atsisakyti` | `src/app/(app)/dovanu-kuponai/atsisakyti/page.tsx` (+ colocated `WithdrawalForm.tsx`) | Dynamic, `noindex`; two-step withdrawal, `?numeris=` fills in the number; 404 where the terms are |
 | `/admin/[[...segments]]` | `src/app/(payload)/admin/[[...segments]]/page.tsx` | Payload admin UI |
 | `/api/availability` | `src/app/(app)/api/availability/route.ts` | `force-dynamic`, GET only |
-| `/api/availability/dates` | `src/app/(app)/api/availability/dates/route.ts` | `force-dynamic`, GET only, `?service=&from=&days=` → dates with a free slot |
-| `/api/bookings` | `src/app/(app)/api/bookings/route.ts` | `force-dynamic`, POST only |
+| `/api/availability/dates` | `src/app/(app)/api/availability/dates/route.ts` | `force-dynamic`, GET only, `?service=&from=&days=&option=` → dates with a free slot |
+| `/api/booking-requests` | `src/app/(app)/api/booking-requests/route.ts` | `force-dynamic`, POST only; the public widget's submit → `createBooking`. `/api/bookings` is Payload's own endpoint, used by the admin |
 | `/api/reviews` | `src/app/(app)/api/reviews/route.ts` | `force-dynamic`, POST only; per-IP rate limit (3/h) → `submitReview`; `201 {ok:true}` (also for a honeypot drop), `429` when limited |
 | `/api/reviews/withdraw` | `src/app/(app)/api/reviews/withdraw/route.ts` | `force-dynamic`, **POST only** (no GET, so a link preview can't erase) `{ token }` → `withdrawConsent`; `200 {ok:true}`, or the same neutral `404` for unknown/used/missing/malformed token |
+| `/api/gift-voucher-withdrawals` | `src/app/(app)/api/gift-voucher-withdrawals/route.ts` | `force-dynamic`, POST only; per-IP rate limit (10/h) → `previewWithdrawal` `{preview}`, or with `confirm: true` → `confirmWithdrawal` `{receipt}`; 404 unless `profile.giftCards` |
+| `/api/gift-voucher-orders` | `src/app/(app)/api/gift-voucher-orders/route.ts` | `force-dynamic`, POST only; per-IP rate limit (5/h) → `placeGiftVoucherOrder`; `201 {order}` (`order: null` for a honeypot drop), `404` while sales are closed |
 | `/api/admin/bookings/[id]/confirm` | `src/app/(app)/api/admin/bookings/[id]/confirm/route.ts` | POST, requires Payload session |
 | `/api/admin/bookings/[id]/reject` | `src/app/(app)/api/admin/bookings/[id]/reject/route.ts` | POST, requires Payload session |
 | `/api/admin/bookings/[id]/cancel` | `src/app/(app)/api/admin/bookings/[id]/cancel/route.ts` | POST, requires Payload session |
 | `/api/admin/reviews/[id]/remove` | `src/app/(app)/api/admin/reviews/[id]/remove/route.ts` | POST `{ reason, note? }`, requires Payload session → `removeReview` (`author_withdrawal` erases) |
 | `/api/admin/reviews/[id]/restore` | `src/app/(app)/api/admin/reviews/[id]/restore/route.ts` | POST, requires Payload session → `restoreReview` |
+| `/api/admin/gift-vouchers/[id]/paid` | `src/app/(app)/api/admin/gift-vouchers/[id]/paid/route.ts` | POST, requires Payload session → `markGiftVoucherPaid`; `200 {voucher, coupon: 'sent'\|'failed'\|'no_email'}`; 404 unless `profile.giftCards` |
+| `/api/admin/gift-vouchers/[id]/resend` | `src/app/(app)/api/admin/gift-vouchers/[id]/resend/route.ts` | POST, requires Payload session → `resendGiftVoucher`; same answer as `paid` |
+| `/api/admin/gift-vouchers/[id]/pdf` | `src/app/(app)/api/admin/gift-vouchers/[id]/pdf/route.ts` | GET, requires Payload session → `giftVoucherPdf`; the coupon as a download |
+| `/api/admin/gift-vouchers/[id]/redeem` | `src/app/(app)/api/admin/gift-vouchers/[id]/redeem/route.ts` | POST, requires Payload session → `redeemGiftVoucher`; 404 unless `profile.giftCards` |
+| `/api/admin/gift-vouchers/[id]/withdraw` | `src/app/(app)/api/admin/gift-vouchers/[id]/withdraw/route.ts` | POST, admin session → `withdrawForBuyer`; `200 {receipt}` |
+| `/api/admin/gift-vouchers/[id]/refunded` | `src/app/(app)/api/admin/gift-vouchers/[id]/refunded/route.ts` | POST, admin session → `markGiftVoucherRefunded` |
 | `/api/admin/schedule` | `src/app/(app)/api/admin/schedule/route.ts` | GET, requires Payload session, `?from=YYYY-MM-DD&days=1-14` |
 | `/api/contact` | `src/app/(app)/api/contact/route.ts` | POST only, no auth, no DB writes |
 | `/api/cron/reminders` | `src/app/(app)/api/cron/reminders/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, returns `{ sent, failed }` |
-| `/api/cron/retention` | `src/app/(app)/api/cron/retention/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, deletes bookings older than 730 days, then (where `profile.reviews`) purges `removed` reviews past the 30-day restore window via `purgeRemovedReviews`; returns `{ deleted, purged }` |
+| `/api/cron/retention` | `src/app/(app)/api/cron/retention/route.ts` | GET, `Authorization: Bearer <CRON_SECRET>`, deletes bookings older than 730 days, then (where `profile.reviews`) purges `removed` reviews past the 30-day restore window via `purgeRemovedReviews`, then (where `profile.giftCards`) `runGiftVoucherMaintenance`; returns `{ deleted, purged, giftVouchers? }` |
 | `/api/sms/action` | `src/app/(app)/api/sms/action/route.ts` | POST `{ token, action }`, link-page confirm/cancel. Vilnius-only (404 when `profile.sms` false) |
-| `/v/[token]` | `src/app/(app)/v/[token]/page.tsx` | Dynamic, tokenised patient confirm/cancel page (Patvirtinti/Atšaukti). Vilnius-only (404) |
 | `/api/[...slug]` | `src/app/(payload)/api/[...slug]/route.ts` | Payload REST + GraphQL |
 
 **Route groups:**
@@ -83,15 +95,16 @@ Read **one** of these before writing the corresponding code type — don't read 
 | Slug | File | Key fields |
 |------|------|------------|
 | `users` | `src/collections/Users.ts` | `name`, `email`, `role` (admin\|staff) |
-| `services` | `src/collections/Services.ts` | `name`, `slug`, `price`, `duration` (min), `description`, `shortDescription`, `icon`, `active` |
+| `services` | `src/collections/Services.ts` | `name`, `slug`, `price`, `priceVeneta` (Šiauliai), `priceFrom`, `priceTo`, `priceNote`, `duration` (min), `durationTo` + `order` (Vilnius), `options[]` + `optionsQuestion` (Vilnius: price and time by nail count, `src/lib/serviceOptions.ts`; once set they replace the service's own price and duration), `description`, `shortDescription`, `icon`, `active` |
 | `blog-posts` | `src/collections/BlogPosts.ts` | `title`, `slug` (auto), `body` (Lexical), `status` (published\|draft), `publishedAt` |
-| `bookings` | `src/collections/Bookings.ts` | `service` (rel), `date`, `timeSlot`, `endTime` (computed, nullable), `status` (pending\|confirmed\|rejected\|cancelled), `patientName/Phone/Email`, `gdprConsent`, `source`/`durationOverride`; **Vilnius-only (profile-gated, nullable cols on both):** `practitioner`, `client`, `smsActionToken` + `patientConfirmedAt` (`profile.sms`) |
+| `bookings` | `src/collections/Bookings.ts` | `service` (rel), `serviceOption` + `serviceOptionPrice` + `serviceOptionDuration` (Vilnius: snapshot of the chosen option), `date`, `timeSlot`, `endTime` (computed: `durationOverride ?? serviceOptionDuration ?? service.duration`), `status` (pending\|confirmed\|rejected\|cancelled), `patientName/Phone/Email`, `gdprConsent`, `source`; **Vilnius-only (profile-gated, nullable cols on both):** `practitioner`, `client`, `smsActionToken` + `patientConfirmedAt` (`profile.sms`) |
 | `availability-windows` | `src/collections/AvailabilityWindows.ts` | `date`, `startTime`, `endTime`, `note`, `createdBy` (rel → users) — open windows (**Darbo laikai**); default-closed availability model |
 | `audit-log` | `src/collections/AuditLog.ts` | `user` (rel), `action` (confirmed\|rejected\|cancelled\|rescheduled\|slot_blocked\|slot_unblocked), `booking` (rel, optional), `note` — **read-only in admin** |
 | `media` | `src/collections/Media.ts` | Upload collection, 5 MB limit, stored in `/public/media` |
 | `practitioners` | `src/collections/Practitioners.ts` | `name`, `photo` (rel → media), `title`, `bio`, `credentials`, `order`, `active`, `excludedServices` (hidden unless `multiPractitioner`), `user` (rel → users) — **Specialistai**; `beforeDelete` blocks deleting one who has reviews (LT "pažymėkite neaktyviu"); registered when `multiPractitioner \|\| reviews` (`registersPractitioners` in `src/lib/profile.ts`). Šiauliai: Veneta + Lina seeded as review targets only (`seeds/siauliai.ts`); `About.tsx` still hardcoded |
 | `reviews` | `src/collections/Reviews.ts` | `practitioner` (rel, required), `firstName`, `surname`/`email` (private), `text`, `status` (published\|removed\|erased), `consentAt`, `consentVersion`, `withdrawalTokenHash` (hidden, never readable), `removedAt/By`, `removalReason` (6 grounds), `removalNote`, `restoredAt/By` — **Atsiliepimai**; registered when `profile.reviews`. Create/update/delete all `false` through Payload (only `src/lib/reviews.ts` creates, via local API; only `src/lib/reviewModeration.ts` removes/restores/erases, blanking through `src/lib/reviewErasure.ts`); read = logged-in staff; `reviewActions` ui field renders `ReviewActions` |
-| `clinic-settings` | `src/globals/ClinicSettings.ts` | `clinicName`, `phone`, `email`, `address`, `workingHoursStart/End` (**advertising-only** since the inversion), `slotIntervalMinutes` ('15'\|'30'\|'60'), `openDays` (**advertising-only**) |
+| `gift-vouchers` | `src/collections/GiftVouchers.ts` | Dovanų kuponai, registered only under `profile.giftCards` (Vilnius). `number` (PD-2026-001, automatic when blank), `status` (awaiting_payment\|active\|redeemed\|expired\|lapsed\|withdrawn), `amount`, `recipientName`, `buyerName`/`buyerEmail`, `paymentMethod`, `orderedAt`, `validUntil`, `source` (online\|staff), plus who/when stamps. No delete; status changes only via `src/lib/giftVouchers.ts` |
+| `clinic-settings` | `src/globals/ClinicSettings.ts` | `clinicName`, `phone`, `email`, `address`, `workingHoursStart/End` (**advertising-only** since the inversion), `slotIntervalMinutes` ('15'\|'30'\|'60'), `openDays` (**advertising-only**); group `giftVouchers` (hidden off Vilnius): `payee`, `iban`, `sellerIdentity`, `validUntil`, `amounts[]`, `alertEmails[]` |
 
 **How to fetch in a Server Component:**
 ```ts
@@ -108,19 +121,22 @@ All components live in `src/components/`. Each has a co-located `.module.css`.
 
 | Component | What it does | Notable props |
 |-----------|-------------|---------------|
-| `Navigation` | Top nav bar | none |
+| `Navigation` | Top nav bar — server wrapper reading the profile's `site.wordmark`, renders `NavigationClient` (Baltic Foot logo image when no wordmark); adds „Dovanų kuponai“ while gift vouchers are on sale | none |
 | `Hero` | Homepage hero section | `phone: string` |
-| `Services` | Service card grid | `services: Service[]`, `onServiceSelect?: fn` |
+| `Services` | Šiauliai price list: layout and wording from `lib/services-catalog.ts`, prices from the DB rows (matched by `slug`) | `services: Service[]` |
 | `About` | About section | `phone: string` |
-| `Contact` | Contact section | `phone`, `email`, `address`, `hoursDisplay` |
-| `Footer` | Site footer; "Atsiliepimai" nav link when `profile.reviews` (server-rendered only) | `phone`, `email`, `address`, `workingHoursStart`, `workingHoursEnd`, `openDays: string[]` |
+| `Contact` | Contact section | `phone`, `email`, `address`, `hoursDisplay`, `mapUrl` (profile `site.mapUrl`) |
+| `Footer` | Site footer; "Atsiliepimai" nav link when `profile.reviews`, „Atsisakyti sutarties čia“ where gift voucher terms are up (async, server-rendered only) | `phone`, `email`, `address`, `workingHoursStart`, `workingHoursEnd`, `openDays: string[]` |
 | `Trust` | Trust signals strip | none |
 | `Quote` | Pull-quote block | none |
-| `Gallery` | Photo gallery | none |
+| `Gallery` | Photo gallery | `items?` (defaults to the Šiauliai photos) |
+| `vilnius/*` | **Vilnius (PODOTORIUM) homepage only** — `VilniusHomepage` (composition, rendered by `page.tsx` when `profile.key === 'vilnius'`), `VilniusHero`, `VilniusAbout`, `VilniusServices` (price table from the admin's `services`), `VilniusHowToBook`, `VilniusFaq`, `VilniusLocation` + `MapEmbed` (click-to-load Google map). Images in `public/images/vilnius/` | — |
 | `ReviewsSection` | Homepage "Atsiliepimai" — one column per active Specialistas (3 newest + count, "Visi N →" when > 3, write button), one-line disclosure link; async Server Component, rendered only under `profile.reviews` | none |
-| `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day, phone CTA when none | `services`, `preselectedSlug?`, `phone` |
+| `BookingWizard` | Multi-step booking form; calendar enables/accents only dates with a free slot (`/api/availability/dates`), auto-jumps to + preselects the next open day (today included while it has later times), phone CTA when none; a 409 on submit returns to step 2 with fresh times; a service with `options` asks which one before the date, and „Nežinau“ switches to the consultation | `services`, `preselectedSlug?`, `phone` |
 | `BookingActions` | Payload admin `AfterFields` — confirm/reject/cancel buttons | rendered via `admin.components.edit.AfterFields` in `Bookings` collection |
 | `ReviewActions` | Payload admin — Pašalinti (required ground select + optional note; the *Autoriaus atšaukimas* ground erases at once, with a confirm and no note) / Grąžinti (only within 30 days) / on a `removed` review, "Ištrinti dabar (autoriaus atšaukimas)"; hidden for non-admins and on reviews about the user's own Specialistas | `ui` field `reviewActions` in `Reviews` collection |
+| `GiftVoucherActions` | Payload admin — „Pažymėti apmokėtu“, „Panaudoti“, send/resend, „Atsisiųsti PDF“, „Atsisakyti pirkėjo prašymu“ and „Pažymėti grąžintu“ on a gift voucher, or why it can’t be used (`ui` field on `gift-vouchers`) | none (Payload hooks) |
+| `GiftVoucherTerms` | Gift voucher terms, on the page or in an email (`variant="email"` adds inline styles) | `terms: TermsSection[]`, `variant?` |
 | `WeekSchedule` | Payload admin `AfterDashboard` — 7-day widget: open windows (blue) + confirmed bookings (green); empty days show **Uždaryta** | registered via `admin.components.afterDashboard` in `payload.config.ts` |
 | `ScrollRevealInit` | Mounts scroll-reveal animations | none |
 
@@ -155,7 +171,7 @@ Pages use `export const dynamic = 'force-dynamic'` where data must reflect Paylo
 
 - **AuditLog**: `access.create/update/delete` return `false` — written programmatically only.
 
-- **Seed pattern**: `onInit` in `payload.config.ts` seeds users (if 0), ClinicSettings (if no `clinicName`), Services (if 0). Idempotent.
+- **Seed pattern**: `onInit` in `payload.config.ts` seeds users (if 0), ClinicSettings (if no `clinicName`), Services (if 0; never overwritten after that, the admin owns prices). Idempotent.
 
 - **Dev container**: PostgreSQL runs inside the container. `DATABASE_URI` and `PAYLOAD_SECRET` injected via `devcontainer.json` `remoteEnv`. No `.env` needed on host.
 
@@ -178,24 +194,42 @@ formatDuration(minutes: number): string      // 90 → "1,5 val."
 formatMonthYearLT(input: string | Date): string // "2026-12-14" / ISO timestamp (read in Europe/Vilnius) → "2026 m. gruodis"
 ```
 
+### `src/lib/clinicTime.ts` (pure, also used by the wizard)
+```ts
+clinicNow(now?: Date): { date: string, minutes: number }        // Europe/Vilnius wall clock
+isUpcoming(date: string, time: string, now?: Date): boolean     // false once the slot has started
+```
+
 ### `src/lib/availability.ts`
 ```ts
-getAvailability(payload, date: string, serviceSlug: string): Promise<AvailabilityResult>
+getAvailability(payload, date: string, serviceSlug: string, profile?, practitionerId?, now?: Date, optionLabel?): Promise<AvailabilityResult>
 // AvailabilityResult = { slots: { time: string, available: boolean }[] } | { error: string, status: 400|404 }
 ```
-Algorithm (**default-closed**): bookable slots come ONLY from open windows (`availability-windows`). For each window, candidate starts snap to the clock grid (multiples of `slotIntervalMinutes`); a slot is emitted when `[slot, slot+duration)` fits fully inside the window and overlaps no PENDING/CONFIRMED booking. No windows on a date → no slots. `workingHours`/`openDays` no longer gate availability.
+Algorithm (**default-closed**): bookable slots come ONLY from open windows (`availability-windows`). For each window, candidate starts snap to the clock grid (multiples of `slotIntervalMinutes`); a slot is emitted when `[slot, slot+duration)` fits fully inside the window and overlaps no PENDING/CONFIRMED booking. Slots that have already started (clinic time) are left out, in both schedule modes. No windows on a date → no slots. `workingHours`/`openDays` no longer gate availability.
 ```ts
-getAvailableDates(payload, from: string, days: number, serviceSlug: string): Promise<AvailableDatesResult>
+getAvailableDates(payload, from: string, days: number, serviceSlug: string, profile?, practitionerId?, now?: Date, optionLabel?): Promise<AvailableDatesResult>
 // AvailableDatesResult = { dates: string[] } | { error: string, status: 400|404 }
 ```
 Returns the dates in `[from, from+days)` that have ≥1 **free** slot for the service (batched — 2 queries, computed in memory; shares `computeDaySlots` with `getAvailability`). Powers the booking calendar: enable/accent only bookable days and auto-jump to the next open one.
 
 ### `src/lib/bookings.ts`
 ```ts
-createBooking(payload, input: CreateBookingInput): Promise<CreateBookingResult>
+createBooking(payload, input: CreateBookingInput, profile?, now?: Date): Promise<CreateBookingResult>
 // CreateBookingResult = { booking: { id, date, timeSlot, serviceName } } | { error: string, status: 400|404|409 }
 ```
-Validates → re-checks availability (race guard) → creates `pending` booking → fire-and-forget notifications.
+Validates → re-checks availability (409 if the slot is taken or has started) → creates `pending` booking → fire-and-forget notifications.
+
+### Gift vouchers
+
+- `src/lib/giftVoucherRules.ts` (pure, shared with the admin) — statuses, `nextVoucherNumber`, `parseVoucherNumber`, `isOnlineAmount` (20–500), `isValidIban`/`formatIban`, `vilniusDay`/`storedDay`, `addDays`, `salesOpen`, `validateVoucherOrder` (order form and server), `payRefusal`, `redeemRefusal`, `withdrawalRefusal`/`onlineWithdrawalRefusal`, `refundRefusal` (LT reason or null), `withdrawalLastDay`, `validateWithdrawal`
+- `src/lib/giftVoucherCreate.ts` — `prepareNewVoucher(data, req)`, the create hook: origin, first status, valid-until date, payment deadline (online), number (under an advisory lock)
+- `src/lib/giftVoucherOrder.ts` — `loadGiftVoucherOffer(payload)` → what the order page may show, or null while sales are closed; `placeGiftVoucherOrder(payload, input)` → `{ order } | { error, status, fieldErrors? }`, then the buyer email and alerts to `giftVouchers.alertEmails`
+- `src/lib/giftVouchers.ts` — `changeVoucher(payload, id, refusalFor, change)`: every status change goes through it (row lock, check, write); `redeemGiftVoucher`, `markGiftVoucherPaid(payload, id, userId)` → `{ voucher, coupon? } | { error, status }`; also `resendGiftVoucher(payload, id)` and `giftVoucherPdf(payload, id)`
+- `src/lib/giftVoucherWithdrawal.ts` — `previewWithdrawal`, `confirmWithdrawal` (buyer: number + email), `withdrawForBuyer`, `markGiftVoucherRefunded` (staff); sends the buyer's confirmation and the alert
+- `src/lib/giftVoucherMaintenance.ts` — `runGiftVoucherMaintenance(payload, now?)` → `{ lapsed, expired, blanked, deleted }`; daily, from the retention cron. `closedDay` in the rules file decides when a coupon closed
+- `src/lib/giftVoucherCoupon.ts` — `buildCouponPdf`, `deliverCoupon` (emails it, stamps `couponSentAt`, never throws), `deliverStaffSale` (create hook), `withdrawalUrl(number)`
+- `src/lib/giftVoucherPdf/` — `renderGiftVoucherPdf(data)` → one A5 landscape page; import it dynamically. Fonts are colocated
+- `src/lib/giftVoucherTerms.ts` — `giftVoucherTerms(values)`: the one source of the terms text (page and order email); `loadGiftVoucherTerms(payload)` → sections filled from the settings, or null where they must not be shown
 
 ### `src/lib/reviewRules.ts` (pure — shared by the review form and `submitReview`)
 ```ts
@@ -303,13 +337,21 @@ Each: validates state transition → updates booking → writes AuditLog → fir
 ```ts
 sendEmail(template: EmailTemplate, to: string, data: EmailData): Promise<void>
 ```
-Catches and logs — never rethrows. `EmailTemplate` = `'booking-received' | 'booking-confirmed' | 'booking-rejected' | 'booking-cancelled' | 'booking-reminder' | 'new-booking-alert' | 'booking-cancelled-alert' | 'contact-enquiry-alert' | 'new-review-alert' | 'review-published'`.
+Catches and logs — never rethrows. `EmailTemplate` = `'booking-received' | 'booking-confirmed' | 'booking-rejected' | 'booking-cancelled' | 'booking-reminder' | 'new-booking-alert' | 'booking-cancelled-alert' | 'contact-enquiry-alert' | 'new-review-alert' | 'review-published' | 'gift-voucher-order' | 'gift-voucher-order-alert' | 'gift-voucher-coupon' | 'gift-voucher-withdrawal' | 'gift-voucher-withdrawal-alert'`. Returns whether the mail service accepted the message; an optional 4th argument adds attachments.
 
 ### `src/app/(app)/api/admin/parseAdminRequest.ts`
 ```ts
 parseAdminRequest(request, params): Promise<{ payload, userId: number, id: number, bookingId: number } | { response: NextResponse }>
 ```
-Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in result` to short-circuit on 401/400.
+Authenticates via `payload.auth()`, requires `role: 'admin'`, parses `[id]` param. Check `'response' in result` to short-circuit on 401/403/400.
+
+### `src/lib/access.ts`
+```ts
+isAdmin(user): boolean
+adminOnly, loggedIn, adminOrSelf: Access   // collections and globals
+adminOnlyField: FieldAccess
+```
+Role checks for every collection, global and admin route. `staff` edits site content and never sees patient data. A new collection needs its own `access` and a row in `access.test.ts`. The full role table is asserted there.
 
 ---
 
@@ -331,12 +373,12 @@ Authenticates via `payload.auth()`, parses `[id]` param. Check `'response' in re
 | `email.ts` | `sendEmail(template, to, data)` — renders + sends via Resend singleton |
 | `types.ts` | `EmailTemplate` union, `EmailData` variants |
 | `styles.ts` | Shared inline style tokens for all email templates |
-| `templates/` | 10 React Email components (received, confirmed, rejected, cancelled, reminder, new-booking alert, cancelled alert, contact enquiry alert, new-review alert, review-published receipt) |
+| `templates/` | 15 React Email components (received, confirmed, rejected, cancelled, reminder, new-booking alert, cancelled alert, contact enquiry alert, new-review alert, review-published receipt, gift voucher order, gift voucher order alert, gift voucher coupon, withdrawal, withdrawal alert) |
 | `smoke-test.ts` | Run with `npx tsx src/lib/notifications/smoke-test.ts` — no API keys needed |
-| `sms.ts` | `sendSms(to, text)` — Brevo transactional SMS via raw `fetch` (`api-key` header, `BREVO_SMS_SENDER`), swallow+log, never throws. Vilnius-only; dynamically imported from `sendReminders` so Šiauliai never loads it |
+| `sms.ts` | `sendSms(to, text)` — Brevo transactional SMS via raw `fetch` (`api-key` header, `BREVO_SMS_SENDER`), returns whether Brevo accepted it, never throws; a refused SMS falls back to the email reminder. Vilnius-only; dynamically imported from `sendReminders` so Šiauliai never loads it |
 | `sms-templates.ts` | `buildReminderSms(...)` — pure LT SMS body (brand + date/time + confirm/cancel link) |
 
-**Related SMS lib (outside `notifications/`):** `src/lib/patientBookingReply.ts` — `resolvePatientReplyEffect`, `generateActionToken`, `applyPatientReply` (link-only: token lookup → confirm/cancel; a cancel writes a `user: null` AuditLog row), `findBookingByToken`. Option A is link-only, so there is no SMS-reply parser or inbound webhook.
+**Related SMS lib (outside `notifications/`):** `src/lib/patientBookingReply.ts` — `resolvePatientReplyEffect`, `generateActionToken`, `applyPatientReply` (link-only: token lookup → confirm/cancel; a cancel writes no AuditLog row; nothing changes once the visit has started), `findBookingByToken`. Option A is link-only, so there is no SMS-reply parser or inbound webhook.
 
 ---
 

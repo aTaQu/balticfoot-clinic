@@ -1,5 +1,5 @@
 import { render } from '@react-email/render'
-import type { EmailTemplate, EmailData, BookingEmailData, BookingRejectedEmailData, BookingCancelledEmailData, NewBookingAlertEmailData, BookingCancelledAlertEmailData, ContactEnquiryAlertEmailData, NewReviewAlertEmailData, ReviewPublishedEmailData } from './types'
+import type { EmailTemplate, EmailData, EmailAttachment, BookingEmailData, BookingRejectedEmailData, BookingCancelledEmailData, NewBookingAlertEmailData, BookingCancelledAlertEmailData, ContactEnquiryAlertEmailData, NewReviewAlertEmailData, ReviewPublishedEmailData, GiftVoucherOrderEmailData, GiftVoucherOrderAlertEmailData, GiftVoucherCouponEmailData, GiftVoucherWithdrawalEmailData, GiftVoucherWithdrawalAlertEmailData } from './types'
 import { BookingReceivedEmail } from './templates/BookingReceivedEmail'
 import { BookingConfirmedEmail } from './templates/BookingConfirmedEmail'
 import { BookingRejectedEmail } from './templates/BookingRejectedEmail'
@@ -10,20 +10,31 @@ import { BookingCancelledAlertEmail } from './templates/BookingCancelledAlertEma
 import { ContactEnquiryAlertEmail } from './templates/ContactEnquiryAlertEmail'
 import { NewReviewAlertEmail } from './templates/NewReviewAlertEmail'
 import { ReviewPublishedEmail } from './templates/ReviewPublishedEmail'
+import { GiftVoucherOrderEmail } from './templates/GiftVoucherOrderEmail'
+import { GiftVoucherOrderAlertEmail } from './templates/GiftVoucherOrderAlertEmail'
+import { GiftVoucherCouponEmail } from './templates/GiftVoucherCouponEmail'
+import { GiftVoucherWithdrawalEmail } from './templates/GiftVoucherWithdrawalEmail'
+import { GiftVoucherWithdrawalAlertEmail } from './templates/GiftVoucherWithdrawalAlertEmail'
 import { resolveProfile } from '../profile'
 
-const SUBJECTS: Record<EmailTemplate, string> = {
-  'booking-received':         'Vizito užklausa gauta — Baltic Foot',
-  'booking-confirmed':        'Vizitas patvirtintas — Baltic Foot',
-  'booking-rejected':         'Dėl jūsų vizito užklausos — Baltic Foot',
-  'booking-cancelled':        'Jūsų vizitas atšauktas — Baltic Foot',
-  'booking-reminder':         'Primename apie rytojaus vizitą — Baltic Foot',
+/** `number`: the gift voucher the message is about, undefined for every other template. */
+const subjects = (brand: string, number?: string): Record<EmailTemplate, string> => ({
+  'booking-received':         `Vizito užklausa gauta — ${brand}`,
+  'booking-confirmed':        `Vizitas patvirtintas — ${brand}`,
+  'booking-rejected':         `Dėl jūsų vizito užklausos — ${brand}`,
+  'booking-cancelled':        `Jūsų vizitas atšauktas — ${brand}`,
+  'booking-reminder':         `Primename apie rytojaus vizitą — ${brand}`,
   'new-booking-alert':        'Nauja vizito užklausa',
   'booking-cancelled-alert':  'Vizitas atšauktas',
-  'contact-enquiry-alert':    'Nauja žinutė — Baltic Foot kontaktų forma',
-  'new-review-alert':         'Naujas atsiliepimas — Baltic Foot',
-  'review-published':         'Jūsų atsiliepimas paskelbtas — Baltic Foot',
-}
+  'contact-enquiry-alert':    `Nauja žinutė — ${brand} kontaktų forma`,
+  'new-review-alert':         `Naujas atsiliepimas — ${brand}`,
+  'review-published':         `Jūsų atsiliepimas paskelbtas — ${brand}`,
+  'gift-voucher-order':       `Dovanų kupono užsakymas ${number}`,
+  'gift-voucher-order-alert': `Naujas dovanų kupono užsakymas ${number}`,
+  'gift-voucher-coupon':      `Jūsų dovanų kuponas ${number}`,
+  'gift-voucher-withdrawal':       `Gavome jūsų sutarties atsisakymą – ${number}`,
+  'gift-voucher-withdrawal-alert': `Dovanų kupono ${number} atsisakyta`,
+})
 
 // Each template function is typed to its own data shape; callers pass the correct
 // data type via the EmailData union — the registry avoids per-case type assertions.
@@ -38,13 +49,20 @@ const TEMPLATES: Record<EmailTemplate, (data: EmailData) => React.ReactElement> 
   'contact-enquiry-alert':   (d) => ContactEnquiryAlertEmail(d as ContactEnquiryAlertEmailData),
   'new-review-alert':        (d) => NewReviewAlertEmail(d as NewReviewAlertEmailData),
   'review-published':        (d) => ReviewPublishedEmail(d as ReviewPublishedEmailData),
+  'gift-voucher-order':       (d) => GiftVoucherOrderEmail(d as GiftVoucherOrderEmailData),
+  'gift-voucher-order-alert': (d) => GiftVoucherOrderAlertEmail(d as GiftVoucherOrderAlertEmailData),
+  'gift-voucher-coupon':      (d) => GiftVoucherCouponEmail(d as GiftVoucherCouponEmailData),
+  'gift-voucher-withdrawal':       (d) => GiftVoucherWithdrawalEmail(d as GiftVoucherWithdrawalEmailData),
+  'gift-voucher-withdrawal-alert': (d) => GiftVoucherWithdrawalAlertEmail(d as GiftVoucherWithdrawalAlertEmailData),
 }
 
+/** Whether the mail service accepted the message. Most callers ignore it: it never throws. */
 export async function sendEmail(
   template: EmailTemplate,
   to: string,
   data: EmailData,
-): Promise<void> {
+  attachments: EmailAttachment[] = [],
+): Promise<boolean> {
   try {
     // Per-clinic sender (map #14): each clinic sends as itself. Under siauliai
     // this resolves to { 'Baltic Foot', info@podologija-siauliai.lt } — byte-for-byte
@@ -60,16 +78,23 @@ export async function sendEmail(
       body: JSON.stringify({
         sender: { name: site.clinicName, email: site.senderEmail },
         to: [{ email: to }],
-        subject: SUBJECTS[template],
+        subject: subjects(site.brandName, 'number' in data ? data.number : undefined)[template],
         htmlContent: html,
+        ...(attachments.length > 0 && {
+          attachment: attachments.map(({ name, content }) => ({ name, content: content.toString('base64') })),
+        }),
       }),
+      // Staff wait for some messages; a silent mail service must not hang their page.
+      signal: AbortSignal.timeout(15_000),
     })
     if (!res.ok) {
       const body = await res.text()
       throw new Error(`Brevo ${res.status}: ${body}`)
     }
+    return true
   } catch (err) {
     // Intentionally not rethrowing — notification failure must never break a booking transaction
     console.error(`[notifications] sendEmail failed (template=${template}, to=${to}):`, err)
+    return false
   }
 }

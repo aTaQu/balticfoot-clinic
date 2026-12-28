@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { resolveProfile, profiles, registersPractitioners } from './profile'
+import { resolveProfile, profiles, registersPractitioners, bookingClinicLabel } from './profile'
 
 // Pure unit test — no DB, no Payload boot. resolveProfile is env in → profile out.
 
@@ -59,7 +59,7 @@ describe('resolveProfile', () => {
       reviews: false,
     })
     expect(typeof profiles.vilnius.seed).toBe('function')
-    expect(profiles.vilnius.site.siteUrl).toBe('https://www.podologija-vilnius.lt')
+    expect(profiles.vilnius.site.siteUrl).toBe('https://www.podotorium.lt')
   })
 
   // Reviews (map #37 / #39): a review points at a `practitioners` record, so the
@@ -101,7 +101,7 @@ describe('resolveProfile', () => {
 
     it('vilnius → the Vilnius domain', () => {
       expect(resolveProfile({ CLINIC_PROFILE: 'vilnius' }).site.siteUrl).toBe(
-        'https://www.podologija-vilnius.lt',
+        'https://www.podotorium.lt',
       )
     })
   })
@@ -111,6 +111,12 @@ describe('resolveProfile', () => {
   // values MUST be byte-for-byte the previously hardcoded strings, or the
   // Šiauliai invariant breaks.
   describe('site identity (sender + root metadata)', () => {
+    it('each clinic names itself in the privacy policy', () => {
+      // Šiauliai's is verbatim what the page had hardcoded.
+      expect(profiles.siauliai.site.dataController).toBe('Baltic Foot podologijos kabinetai, veikiantys')
+      expect(profiles.vilnius.site.dataController).toBe('PODOTORIUM podologijos centras, veikiantis')
+    })
+
     it('siauliai reproduces the previously hardcoded identity verbatim', () => {
       const { site } = profiles.siauliai
       // sender was { name: 'Baltic Foot', email: 'info@podologija-siauliai.lt' }
@@ -122,11 +128,27 @@ describe('resolveProfile', () => {
       )
     })
 
+    it('booking wizard clinic line: wordmark for vilnius, default for siauliai', () => {
+      expect(bookingClinicLabel(profiles.vilnius.site)).toBe('PODOTORIUM — pėdų sanatorija')
+      expect(bookingClinicLabel(profiles.siauliai.site)).toBeUndefined()
+    })
+
+    it('siauliai keeps its map link, logo and footer tagline (no overrides set)', () => {
+      const { site } = profiles.siauliai
+      // Verbatim the link previously hardcoded in Contact.tsx.
+      expect(site.mapUrl).toBe('https://share.google/1uisUCxxuErwNiKbh')
+      // Unset → Navigation/Footer/layout render their original Šiauliai markup.
+      expect(site.wordmark).toBeUndefined()
+      expect(site.footerTagline).toBeUndefined()
+      expect(site.metaKeywords).toBeUndefined()
+    })
+
     it('vilnius sends and is titled as itself', () => {
       const { site } = profiles.vilnius
-      expect(site.senderEmail).toBe('info@podologija-vilnius.lt')
-      expect(site.metaTitle).toBe('Baltic Foot Vilnius — podologijos kabinetai')
+      expect(site.senderEmail).toBe('info@podotorium.lt')
+      expect(site.metaTitle).toBe('Podologas Vilniuje | PODOTORIUM - pėdų sanatorija')
       expect(site.metaDescription).toContain('Vilniuje')
+      expect(site.mapUrl).not.toBe(profiles.siauliai.site.mapUrl)
       // No Šiauliai leakage in the Vilnius identity.
       expect(site.senderEmail).not.toContain('siauliai')
       expect(site.metaTitle).not.toContain('Venetos')

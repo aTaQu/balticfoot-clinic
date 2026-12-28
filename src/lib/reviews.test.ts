@@ -139,7 +139,7 @@ describe('submitReview — valid submission', () => {
   })
 
   it('emails new-review-alert to every notificationEmails recipient', async () => {
-    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
     const settings = await payload.findGlobal({ slug: 'clinic-settings' })
     const recipients = settings.notificationEmails.map((r) => r.email)
     expect(recipients.length).toBeGreaterThan(0)
@@ -164,7 +164,7 @@ describe('submitReview — valid submission', () => {
 
 describe('submitReview — receipt email (review-published, R5 #50)', () => {
   it('emails the reviewer a receipt whose withdrawal link carries the token matching the stored hash', async () => {
-    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
 
     await submitReview(payload, input({ email: `  RUTA${TEST_DOMAIN.toUpperCase()} ` }))
 
@@ -192,7 +192,7 @@ describe('submitReview — receipt email (review-published, R5 #50)', () => {
   })
 
   it('the emailed link withdraws the review end-to-end', async () => {
-    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
     await submitReview(payload, input())
     const [, , data] = spy.mock.calls.find(([template]) => template === 'review-published')!
     const token = new URL((data as { withdrawalUrl: string }).withdrawalUrl).hash.slice(1)
@@ -211,7 +211,7 @@ describe('submitReview — receipt email (review-published, R5 #50)', () => {
 
 describe('submitReview — honeypot', () => {
   it('returns a success-shaped result but stores nothing and sends nothing', async () => {
-    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
     const result = await submitReview(payload, input({ honeypot: 'https://spam.example' }))
 
     expect('error' in result).toBe(false)

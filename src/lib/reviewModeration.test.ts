@@ -443,7 +443,7 @@ describe('restoreReview', () => {
 
 describe('side effects', () => {
   it('withdrawal (both paths) writes no AuditLog rows and sends no email', async () => {
-    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
     const { token, hash } = generateWithdrawalToken()
     await createReview(ownPractitionerId, 'w1', hash)
     const staffHandled = await createReview(ownPractitionerId, 'w2')
@@ -457,7 +457,7 @@ describe('side effects', () => {
   })
 
   it('remove and restore write no AuditLog rows and send no email', async () => {
-    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(undefined)
+    const spy = vi.spyOn(emailMod, 'sendEmail').mockResolvedValue(true)
     const id = await createReview(ownPractitionerId)
     const logsBefore = await auditLogCount()
 

@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 import type { Payload } from 'payload'
+import { isAdmin } from '@/lib/access'
 
 export type ParsedAdminRequest =
   /** `id` is the parsed `[id]` route param; `bookingId` is the same value, kept for the booking routes. */
@@ -17,6 +18,9 @@ export async function parseAdminRequest(
   const { user } = await payload.auth({ headers: request.headers })
   if (!user) {
     return { response: NextResponse.json({ error: 'Unauthorized' }, { status: 401 }) }
+  }
+  if (!isAdmin(user)) {
+    return { response: NextResponse.json({ error: 'Forbidden' }, { status: 403 }) }
   }
 
   const { id } = await params

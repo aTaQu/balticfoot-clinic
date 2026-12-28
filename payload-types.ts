@@ -150,6 +150,7 @@ export interface User {
   resetPasswordExpiration?: string | null;
   salt?: string | null;
   hash?: string | null;
+  resetPasswordRequestedAt?: string | null;
   loginAttempts?: number | null;
   lockUntil?: string | null;
   sessions?:
@@ -200,9 +201,67 @@ export interface Service {
    */
   price: number;
   /**
+   * Pildyti tik jei Venetos ir Linos kainos skiriasi. Tada „Kaina“ yra Linos kaina (ji rodoma ir registracijos formoje), o kainoraštyje rodomos abi.
+   */
+  priceVeneta?: number | null;
+  /**
+   * Pažymėjus kainoraštyje rodoma „nuo 60 €“. Netaikoma, jei įrašyta „Kaina iki“.
+   */
+  priceFrom?: boolean | null;
+  /**
+   * Neprivaloma. Užpildžius kainoraštyje rodoma „60–80 €“, palikus tuščią – „60 €“.
+   */
+  priceTo?: number | null;
+  /**
+   * Neprivaloma, rodoma prie kainos, pvz. „už nagą“ arba „antras nagas +30 €“.
+   */
+  priceNote?: string | null;
+  /**
    * Trukmė (minutėmis)
    */
   duration: number;
+  /**
+   * Neprivaloma, minutėmis. Užpildžius rodoma „30–60 min“. Rezervacijos laikas visada skaičiuojamas pagal „Trukmė“.
+   */
+  durationTo?: number | null;
+  /**
+   * Neprivaloma. Pridėjus variantų, registracijos forma paklausia, kurio reikia, o kainoraštyje kiekvienas rodomas atskira eilute. Tada paslaugos „Kaina“, „Trukmė“ ir pastaba pacientams neberodomos.
+   */
+  options?:
+    | {
+        /**
+         * Pvz. „2 nagai“ arba „Didelis nagas“.
+         */
+        label: string;
+        price: number;
+        /**
+         * Kainoraštyje „120–140 €“, formoje „nuo 120 €“.
+         */
+        priceTo?: number | null;
+        priceFrom?: boolean | null;
+        /**
+         * Neprivaloma, pvz. „už nagą“.
+         */
+        priceNote?: string | null;
+        /**
+         * Neprivaloma, minutėmis. Tik rodoma, pvz. „30–50 min“.
+         */
+        durationFrom?: number | null;
+        /**
+         * Minutėmis. Tiek laiko užimama kalendoriuje.
+         */
+        duration: number;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Neprivaloma. Palikus tuščią klausiama „Kiek nagų reikia tvarkyti?“
+   */
+  optionsQuestion?: string | null;
+  /**
+   * Vieta kainoraštyje: mažesnis skaičius rodomas aukščiau. Be numerio – sąrašo gale.
+   */
+  order?: number | null;
   description?: string | null;
   shortDescription?: string | null;
   icon?: string | null;
@@ -252,6 +311,9 @@ export interface BlogPost {
 export interface Booking {
   id: number;
   service: number | Service;
+  serviceOption?: string | null;
+  serviceOptionPrice?: string | null;
+  serviceOptionDuration?: number | null;
   date: string;
   /**
    * Pradžios laikas, pvz. "14:00"
@@ -529,6 +591,7 @@ export interface UsersSelect<T extends boolean = true> {
   resetPasswordExpiration?: T;
   salt?: T;
   hash?: T;
+  resetPasswordRequestedAt?: T;
   loginAttempts?: T;
   lockUntil?: T;
   sessions?:
@@ -565,7 +628,26 @@ export interface ServicesSelect<T extends boolean = true> {
   name?: T;
   slug?: T;
   price?: T;
+  priceVeneta?: T;
+  priceFrom?: T;
+  priceTo?: T;
+  priceNote?: T;
   duration?: T;
+  durationTo?: T;
+  options?:
+    | T
+    | {
+        label?: T;
+        price?: T;
+        priceTo?: T;
+        priceFrom?: T;
+        priceNote?: T;
+        durationFrom?: T;
+        duration?: T;
+        id?: T;
+      };
+  optionsQuestion?: T;
+  order?: T;
   description?: T;
   shortDescription?: T;
   icon?: T;
@@ -596,6 +678,9 @@ export interface BlogPostsSelect<T extends boolean = true> {
  */
 export interface BookingsSelect<T extends boolean = true> {
   service?: T;
+  serviceOption?: T;
+  serviceOptionPrice?: T;
+  serviceOptionDuration?: T;
   date?: T;
   timeSlot?: T;
   endTime?: T;
@@ -756,6 +841,36 @@ export interface ClinicSetting {
    */
   slotIntervalMinutes: '15' | '30' | '60';
   openDays: ('monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday')[];
+  /**
+   * Kol neužpildyti gavėjas, sąskaita, pardavėjo duomenys ir galiojimo data, dovanų kuponų puslapis svetainėje nerodomas.
+   */
+  giftVouchers?: {
+    /**
+     * Vardas ir pavardė, kaip banko sąskaitoje.
+     */
+    payee?: string | null;
+    iban?: string | null;
+    /**
+     * Rodoma taisyklėse ir ant kupono, pvz., „Vardas Pavardė, individualios veiklos pažyma Nr. …“.
+     */
+    sellerIdentity?: string | null;
+    /**
+     * Taikoma naujiems kuponams; jau parduotų data nesikeičia. Likus mažiau nei 30 dienų, užsakymai svetainėje sustoja, kol nustatysite naują datą.
+     */
+    validUntil?: string | null;
+    amounts?:
+      | {
+          amount: number;
+          id?: string | null;
+        }[]
+      | null;
+    alertEmails?:
+      | {
+          email: string;
+          id?: string | null;
+        }[]
+      | null;
+  };
   updatedAt?: string | null;
   createdAt?: string | null;
 }
@@ -778,6 +893,26 @@ export interface ClinicSettingsSelect<T extends boolean = true> {
   workingHoursEnd?: T;
   slotIntervalMinutes?: T;
   openDays?: T;
+  giftVouchers?:
+    | T
+    | {
+        payee?: T;
+        iban?: T;
+        sellerIdentity?: T;
+        validUntil?: T;
+        amounts?:
+          | T
+          | {
+              amount?: T;
+              id?: T;
+            };
+        alertEmails?:
+          | T
+          | {
+              email?: T;
+              id?: T;
+            };
+      };
   updatedAt?: T;
   createdAt?: T;
   globalType?: T;

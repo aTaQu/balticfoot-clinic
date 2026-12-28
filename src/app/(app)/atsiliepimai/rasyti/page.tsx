@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic'
 export const metadata: Metadata = {
   title: 'Parašyti atsiliepimą — Baltic Foot',
   description: 'Parašykite atsiliepimą apie mūsų specialistę.',
-  alternates: { canonical: `${SITE_URL}/atsiliepimai/rasyti/` },
+  alternates: { canonical: `${SITE_URL}/atsiliepimai/rasyti` },
 }
 
 type Props = { searchParams: Promise<{ specialistas?: string }> }

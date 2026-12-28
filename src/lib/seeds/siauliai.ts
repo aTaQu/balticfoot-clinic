@@ -124,8 +124,8 @@ export async function seedSiauliaiSpecialists(payload: Payload): Promise<void> {
  * Šiauliai seed — the live clinic's initial dataset (admin users, ClinicSettings,
  * service catalog, Specialistai). The users/settings/services steps are extracted
  * verbatim from the original `onInit` body so a fresh Šiauliai DB seeds
- * identically to before. Idempotent: it upserts, so re-running on every boot is
- * safe.
+ * identically to before. Idempotent, so re-running on every boot is safe; services
+ * are written once and belong to the admin after that (see `seedServiceCatalog`).
  */
 export async function siauliaiSeed(payload: Payload): Promise<void> {
   // ── Seed admin users ──────────────────────────────────────────────────────
@@ -189,9 +189,7 @@ export async function siauliaiSeed(payload: Payload): Promise<void> {
   }
 
   // ── Seed Services ─────────────────────────────────────────────────────────
-  // Mirrors Veneta's price list. Upsert-by-slug, idempotent. The catalog data
-  // and loop now live in the shared `service-catalog` module (reused by the
-  // Vilnius demo seed); behaviour and output are unchanged.
+  // Once only: after the first run the admin owns the services and their prices.
   await seedServiceCatalog(payload)
 
   // ── Seed Specialistai (review targets) ────────────────────────────────────

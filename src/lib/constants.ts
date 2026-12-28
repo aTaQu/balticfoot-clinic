@@ -7,9 +7,15 @@ import { resolveProfile } from './profile'
 // reference must be kept verbatim for that inlining to fire. When it is unset or
 // empty — the live Šiauliai deploy, which sets nothing new — SITE_URL falls back
 // to the active clinic profile's siteUrl (Šiauliai's being today's live domain,
-// Vilnius's being podologija-vilnius.lt). `||` (not `??`) so the empty string the
+// Vilnius's being podotorium.lt). `||` (not `??`) so the empty string the
 // ARG expands to when unpassed also falls through to the profile default.
-export const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || resolveProfile().site.siteUrl
+//
+// The value is trimmed and any trailing slash dropped: a Railway variable pasted
+// with a trailing newline once put "…lt\n/" into every canonical, sitemap URL
+// and the robots.txt Sitemap line. Paths are always appended as "/…".
+export const SITE_URL = (
+  (process.env.NEXT_PUBLIC_SITE_URL ?? '').trim() || resolveProfile().site.siteUrl
+).replace(/\/+$/, '')
 
 // Date and calendar helpers — used by BookingWizard
 

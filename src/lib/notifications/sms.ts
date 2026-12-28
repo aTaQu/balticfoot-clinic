@@ -23,21 +23,22 @@ import { normalizePhone } from '../clients'
  *   BREVO_API_KEY (shared with email), BREVO_SMS_SENDER (optional, default below)
  */
 
-const BREVO_SMS_URL = 'https://api.brevo.com/v3/transactionalSMS/sms'
-const DEFAULT_SENDER = 'BalticFoot' // alphanumeric sender IDs are max 11 chars
+const BREVO_SMS_URL = 'https://api.brevo.com/v3/transactionalSMS/send'
+const DEFAULT_SENDER = 'PODOTORIUM' // letters and digits only, max 11
 
-export async function sendSms(to: string, text: string): Promise<void> {
+/** Whether Brevo accepted the message (not whether it was delivered). Never throws. */
+export async function sendSms(to: string, text: string): Promise<boolean> {
   try {
     const apiKey = process.env.BREVO_API_KEY
     if (!apiKey) {
       console.error('[notifications] sendSms skipped — BREVO_API_KEY not configured')
-      return
+      return false
     }
 
     const normalized = normalizePhone(to)
     if (!normalized) {
       console.error('[notifications] sendSms skipped — empty/invalid recipient')
-      return
+      return false
     }
     // Brevo expects the number in international format without a leading '+'.
     const recipient = normalized.replace(/^\+/, '')
@@ -55,14 +56,19 @@ export async function sendSms(to: string, text: string): Promise<void> {
         recipient,
         content: text,
         type: 'transactional',
+        // Off by default at Brevo; Lithuanian letters need it.
+        unicodeEnabled: true,
       }),
+      signal: AbortSignal.timeout(15_000),
     })
     if (!res.ok) {
       const body = await res.text()
       throw new Error(`Brevo SMS ${res.status}: ${body}`)
     }
+    return true
   } catch (err) {
     // Intentionally not rethrowing — mirrors sendEmail.
     console.error(`[notifications] sendSms failed (to=${to}):`, err)
+    return false
   }
 }

@@ -322,3 +322,39 @@ describe('AvailabilityWindows validation', () => {
     expect(w.id).toBeTruthy()
   })
 })
+
+// "Now" is injected, on the far-future test Monday. 2099-01 is winter: Vilnius = UTC+2.
+describe('times that have already passed (clinic time)', () => {
+  const at = (hhmmUtc: string, date = MON) => new Date(`${date}T${hhmmUtc}:00Z`)
+  const slotsAt = async (now: Date) => {
+    const result = await getAvailability(payload, MON, SVC_30, profiles.siauliai, null, now)
+    if ('error' in result) throw new Error(result.error)
+    return result.slots.map((s) => s.time)
+  }
+  const datesAt = async (now: Date) => {
+    const result = await getAvailableDates(payload, MON, 1, SVC_30, profiles.siauliai, null, now)
+    if ('error' in result) throw new Error(result.error)
+    return result.dates
+  }
+
+  it('today offers only slots that have not started, by the Vilnius clock', async () => {
+    await createWindow('09:00', '12:00')
+    // 08:00 UTC = 10:00 in Vilnius: 10:00 itself is gone, 10:30 is next.
+    expect(await slotsAt(at('08:00'))).toEqual(['10:30', '11:00', '11:30'])
+  })
+
+  it('today is a bookable date until its last slot starts', async () => {
+    await createWindow('09:00', '12:00')
+    expect(await datesAt(at('09:29'))).toEqual([MON]) // 11:29, 11:30 still ahead
+    expect(await datesAt(at('09:30'))).toEqual([]) // 11:30
+  })
+
+  it('a day in the past offers nothing; the evening before offers everything', async () => {
+    await createWindow('09:00', '10:00')
+    const dayAfter = new Date(at('00:00').getTime() + 24 * 3600_000)
+    expect(await slotsAt(dayAfter)).toEqual([])
+    expect(await datesAt(dayAfter)).toEqual([])
+    const dayBefore = new Date(at('18:00').getTime() - 24 * 3600_000)
+    expect(await slotsAt(dayBefore)).toEqual(['09:00', '09:30'])
+  })
+})

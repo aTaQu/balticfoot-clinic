@@ -3,30 +3,46 @@ import {
   SERVICE_CATEGORIES,
   VENETA_PHONE,
   PRICING_NOTE,
-  formatPrice,
-  type ServiceItem,
 } from '@/lib/services-catalog'
+import { formatPriceText, specialistPrices } from '@/lib/servicePriceLabels'
+import type { Service } from '../../payload-types'
 import styles from './Services.module.css'
 
-function PriceLabel({ item }: { item: ServiceItem }) {
-  if (item.price.kind === 'perSpecialist') {
+function PriceLabel({ service }: { service: Service }) {
+  const split = specialistPrices(service)
+  if (split) {
     return (
       <ul className={styles.priceSplitList}>
         <li>
           <span className={styles.priceSplitWho}>Pas Venetą</span>
-          <span className={styles.priceSplitAmount}>{item.price.veneta}</span>
+          <span className={styles.priceSplitAmount}>{split.veneta}</span>
         </li>
         <li>
           <span className={styles.priceSplitWho}>Pas Liną</span>
-          <span className={styles.priceSplitAmount}>{item.price.lina}</span>
+          <span className={styles.priceSplitAmount}>{split.lina}</span>
         </li>
       </ul>
     )
   }
-  return <span className={styles.serviceCardPrice}>{formatPrice(item.price)}</span>
+  return <span className={styles.serviceCardPrice}>{formatPriceText(service)}</span>
 }
 
-export default function Services() {
+/**
+ * Šiauliai price list. The layout and wording come from `services-catalog.ts`,
+ * the prices from the admin's active `services`. An item whose service was
+ * deactivated or deleted is left out, so the list never shows a price that
+ * nobody can edit.
+ */
+export default function Services({ services }: { services: Service[] }) {
+  const bySlug = new Map(services.map((s) => [s.slug, s]))
+  const categories = SERVICE_CATEGORIES.map((category) => ({
+    ...category,
+    items: category.items.flatMap((item) => {
+      const service = bySlug.get(item.slug)
+      return service ? [{ ...item, service }] : []
+    }),
+  })).filter((category) => category.items.length > 0)
+
   return (
     <section className={styles.services} id="paslaugos" aria-labelledby="services-heading">
       <div className="container">
@@ -44,7 +60,7 @@ export default function Services() {
           </div>
         </div>
 
-        {SERVICE_CATEGORIES.map((category) => (
+        {categories.map((category) => (
           <div key={category.label} className={`${styles.category} reveal`}>
             <h3 className={styles.categoryTitle}>{category.label}</h3>
             {category.intro && <p className={styles.categoryIntro}>{category.intro}</p>}
@@ -65,12 +81,12 @@ export default function Services() {
                   </div>
 
                   <div className={styles.itemMeta}>
-                    <PriceLabel item={item} />
+                    <PriceLabel service={item.service} />
                     {item.venetaOnly ? (
                       <a href={`tel:${VENETA_PHONE.replace(/\s/g, '')}`} className={styles.phoneLink}>
                         {VENETA_PHONE}
                       </a>
-                    ) : item.slug ? (
+                    ) : item.hasPage ? (
                       <Link href={`/paslaugos/${item.slug}`} className={styles.readMore}>
                         Skaityti daugiau →
                       </Link>

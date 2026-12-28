@@ -1,6 +1,12 @@
 import Image from 'next/image';
 import styles from './Gallery.module.css';
 
+export interface GalleryItem {
+  src: string
+  alt: string
+  span: 'tall' | 'normal'
+}
+
 const GALLERY_ITEMS = [
   { src: '/images/IMG-20260217-WA0007.jpg', alt: 'Baltic Foot komanda kabinete', span: 'tall' },
   { src: '/images/Darbo_Vieta.jpg', alt: 'Baltic Foot procedūrų kabinetas', span: 'normal' },
@@ -10,7 +16,8 @@ const GALLERY_ITEMS = [
   { src: '/images/IMG-20260217-WA0006.jpg', alt: 'Baltic Foot komanda', span: 'normal' },
 ] as const;
 
-export default function Gallery() {
+/** `items` defaults to the Šiauliai photos; Vilnius passes its own. */
+export default function Gallery({ items = GALLERY_ITEMS }: { items?: readonly GalleryItem[] }) {
   return (
     <section className={styles.gallery} id="galerija" aria-labelledby="gallery-heading">
       <div className="container">
@@ -20,7 +27,7 @@ export default function Gallery() {
         </div>
 
         <div className={styles.galleryGrid}>
-          {GALLERY_ITEMS.map((item, i) => (
+          {items.map((item, i) => (
             <div
               key={item.src}
               className={`${styles.galleryItem} ${item.span === 'tall' ? styles.tall : ''} reveal reveal-delay-${(i % 3) + 1}`}

@@ -6,13 +6,20 @@ import { resolveProfile } from '@/lib/profile'
 
 export const dynamic = 'force-dynamic'
 
+/**
+ * POST /api/booking-requests: the public booking widget's submit.
+ *
+ * Not `/api/bookings`: that is Payload's REST endpoint for the `bookings`
+ * collection, and a route file there shadows it, so the admin can't create or
+ * list bookings (guarded by `../routeShadowing.test.ts`).
+ */
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json() as Record<string, unknown>
     const {
       serviceSlug, date, timeSlot,
       patientName, patientPhone, patientEmail,
-      patientNotes, gdprConsent, practitioner,
+      patientNotes, gdprConsent, practitioner, serviceOption,
     } = body
 
     if (!serviceSlug || !date || !timeSlot) {
@@ -34,6 +41,7 @@ export async function POST(request: NextRequest) {
     const payload = await getPayload({ config: configPromise })
     const result = await createBooking(payload, {
       serviceSlug,
+      serviceOption: typeof serviceOption === 'string' ? serviceOption : null,
       date,
       timeSlot,
       patientName: typeof patientName === 'string' ? patientName : '',
@@ -53,7 +61,7 @@ export async function POST(request: NextRequest) {
 
     return NextResponse.json(result, { status: 201 })
   } catch (err) {
-    console.error('[bookings] Unexpected error:', err)
+    console.error('[booking-requests] Unexpected error:', err)
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 })
   }
 }

@@ -505,3 +505,257 @@ Implemented the #40 purge decision as ticket R6 (spec #43 *Purge*). No new produ
 - **`removeReview` refuses a blanked review (409) too, on every ground, `author_withdrawal` included.** Combining R5 with R6 exposed a gap: a purged review still has status `removed`, and R5's erase path accepts `removed`. Staff choosing *autoriaus atšaukimas* on it would have overwritten the tombstone's original `removalReason`, `removedAt` and `removedBy`, which are the moderation evidence. The check (`text == null`) runs after the ground and self-exclusion checks, keeping R4's ground → who → state order. Approved by David 2026-12-15.
 - **The purge loads every due row at once (`pagination: false`) and blanks them one by one.** That's fine at single-clinic scale: at most a few removals a month. No migration (no schema change).
 - **Tests** (`src/lib/reviewPurge.test.ts`, integration on the siauliai profile): a removed review older than 30 days is blanked with the tombstone intact; a younger removed review and a published one are untouched; a second run purges nothing; a purged review and a blanked one inside the window can't be restored; the cron returns 401 without the secret, and with it returns `purged` beside `deleted` while booking retention still deletes only bookings older than 730 days.
+
+## Vilnius homepage content: PODOTORIUM (client content doc, 2026-12-08), implemented 2026-12-21
+
+The client's content doc "Svetainės tekstai Deividui - podologija-vilnius.lt" (Google Doc, dated 2026-12-08) plus four photos. This is the "Vilnius homepage content" follow-up flagged in the *Profile-aware site identity* entry above. All of it is Vilnius-only. Šiauliai's homepage, `/rezervacija`, `/atsiliepimai`, `/privatumo-politika` and `/blog` were checked against `main` and render the same HTML (CSS-module hashes normalised, scripts stripped), with the same `<head>` title and meta tags.
+
+- **The Vilnius centre is branded PODOTORIUM.** Name from the doc: "PODOTORIUM - pėdų sanatorija", a Baltic Foot centre. It lives in the profile registry like the rest of the site identity. Four new optional `ClinicSite` fields: `wordmark` (a text logo in the nav and footer, used instead of the Baltic Foot logo image), `footerTagline`, `metaKeywords` (the doc's keyword list; Šiauliai sets none, so its `<head>` has no keywords tag, as before) and `mapUrl`, which is required. `mapUrl` was hardcoded to the Šiauliai map in `Contact.tsx`, so it leaked onto Vilnius; Šiauliai's value is copied over verbatim. `clinicName`, `metaTitle`, `metaDescription` and `advertisedPhone` now carry the doc's values. ⚠️ The email sender name becomes "PODOTORIUM - pėdų sanatorija"; the sender address is unchanged and still has to be verified in Brevo.
+- **Separate homepage composition, chosen over a profile switch inside each shared component.** `app/(app)/page.tsx` returns `components/vilnius/VilniusHomepage` when `profile.key === 'vilnius'`. Everything after that branch is the Šiauliai JSX, untouched. The Vilnius sections (`VilniusHero`, `VilniusAbout`, `VilniusServices`, `VilniusHowToBook`, `VilniusFaq`, `VilniusLocation`) sit together in `components/vilnius/` and reuse the shared CSS modules where the look is the same (`Hero.module.css`, `Trust.module.css`). Making `Hero`, `Trust` and the rest each take per-clinic content props would have meant editing every Šiauliai component and proving each one unchanged. This way the Šiauliai invariant holds by construction. The branch is on `key`, not on a flag, because this is content, not behaviour: a third clinic would need its own copy anyway. The shared components that did change are kept minimal and default to the Šiauliai output: `Navigation` (now a server wrapper around `NavigationClient`, because the profile is server-only), `Footer`, `Contact` (`mapUrl` prop) and `Gallery` (optional `items`).
+- **Vilnius has a flat, one-price-per-service list.** It does not use the per-specialist model (Pas Venetą / Pas Liną). `src/lib/services-catalog.vilnius.ts` is the only source of the list: the homepage table prints its `durationLabel`/`priceLabel` verbatim ("nuo 60 € už nagą"), and the Vilnius seed upserts its plain `duration`/`price` numbers into `services`, which the booking wizard reads. Where the doc gives a range ("nuo …"), the number is the minimum. Slugs reuse the shared demo catalog's wherever it is the same service, so the live rows update in place. Two new services are created (traumuoto nago korekcija, korekcinės nagų sistemos), and the two Vilnius doesn't offer (manikiūras, rankų procedūra) are deactivated. Every Vilnius service can be booked online. The Šiauliai "Veneta-only, phone-only" filter never applied to Vilnius, and the doc doesn't ask for it.
+- **The Vilnius seed replaces the demo data on the live DB, and never anything an admin changed.** The demo seed's data is already on the live Vilnius DB, and every seed step is idempotent, so the seed now also cleans that up:
+  - ClinicSettings get the centre's phone, address and hours (I–V 08:00–19:00), but only while the phone is still the demo placeholder `+370 600 00000`. A still-placeholder phone is the proof that nobody has edited the settings.
+  - Services are upserted from the Vilnius list, which is what the demo catalog already did on every boot.
+  - The two fictional demo practitioners are deactivated, not deleted, so test bookings keep their reference.
+  - Lilija Piruška is created with her photo, title, bio and training list, keyed by name and never overwritten. The photo is uploaded from `public/images/vilnius/lilija-piruska.webp`, keyed by `alt` so a retry never uploads it twice. If that upload fails, the error is logged rather than crash-looping the boot, the same rule as the Šiauliai specialists.
+
+  Both paths were tested on scratch DBs: a DB seeded by `main`'s demo seed and then booted on this branch, and a fresh DB. The unused placeholder SVG was deleted.
+- **Lilija's weekly schedule is the centre's hours (I–V 08:00–19:00).** The doc gives no personal schedule. This is an assumption the owner should check in *Darbo grafikas*.
+- **"Kaip registruotis" is published verbatim, including the day-before SMS with a confirm link.** That SMS comes from the SMS phase (PR #36, Vilnius `profile.sms: true`), which is not merged yet. Until it lands, the page promises an SMS that the site doesn't send yet (David's call, 2026-12-21).
+- **The Google map loads on click (`MapEmbed`).** The site has no consent banner, so an iframe that loads on sight would send every homepage visitor to Google. The "Kaip mus rasti" text links to the doc's exact-entrance map link, with its `g_st` share parameter dropped.
+- **Photos.** The Lilija portrait is the hero image, mirroring Šiauliai, where the specialists are the hero, and also her card photo (via the seed and media). The three interior photos (treatment room, reception/shop, entrance/waiting area) form the "Mūsų erdvės" gallery. They are webp files under `public/images/vilnius/`, all under 250 KB, and `next/image` serves resized variants. The client's photo of the street entrance (sent 2026-12-21) sits in `VilniusLocation` under the directions, cropped square, with the map moved above the parking list.
+- **`PractitionersTeam` with a team of one** gets a photo-beside-bio layout and the label "Specialistė" instead of a lone stretched card under "Mūsų komanda". This component is Vilnius-only (`multiPractitioner`).
+- **Main Vilnius domain: `www.podotorium.lt` (David, 2026-12-21).** The client bought podotorium.lt, which matches the brand. `podologija-vilnius.lt` becomes a permanent (301) redirect to `https://www.podotorium.lt` through a Cloudflare redirect rule, so search signals aren't split across two copies of the site. The keyword in the old domain adds little ranking weight; local ranking comes from the Google Business Profile, page content and links. The profile `siteUrl` and the seeded contact email now use the new domain. `senderEmail` stays `info@podologija-vilnius.lt` until Brevo verifies podotorium.lt; that switch is its own later commit. The code change ships at cutover, together with the Railway domain swap (Hobby plan: two custom domains per service) and the Cloudflare nameservers.
+- **Out of scope, flagged:** on Vilnius, `/rezervacija` metadata, the `/paslaugos/[slug]` pages (static SEO map, Veneta-only notes), the privacy policy and the long service `description`s in the DB still carry Šiauliai copy. The hero line "Registracija … nuo sausio 18 d." is dated; it needs editing after launch, and online booking accepts slots before Jan 18 unless the owner adds a *Nedarbo laikas* until 2027-01-17.
+
+## Vilnius prices are owned by the admin — implemented 2026-12-21
+
+The client changed six prices in /admin and the homepage didn't change. Their saves did reach the DB, but the "Paslaugos ir kainos" table was rendered from `services-catalog.vilnius.ts` in code, and the Vilnius seed copied that file's price and duration onto every existing service on every boot, so the next deploy would have reverted the edits too. The booking wizard read the DB, so the wizard and the table showed different prices. **This supersedes the PODOTORIUM entry's "only source of the list" line:** `services` in the admin is now the only source; the code list is seed data for an empty DB.
+
+- **Structured fields, not a free-text label (David's call).** `priceFrom` (checkbox, "nuo"), `priceTo`, `durationTo` (optional numbers), `priceNote` (optional text) and `order` (optional number) on the shared `services` collection. The table builds the amount from them (`components/vilnius/servicePriceLabels.ts`): "60 €", "nuo 60 €", "60–80 €"; a range ignores "nuo". Duration: "30 min", "1–2 h", "30 min – 1 h". Rejected a free-text "Kainos užrašas": the client changes the number and forgets the text, and the table goes stale again. A "to" that isn't above the "from" is refused by field validation, and ignored by the formatter.
+- **"nuo" and a note after the price, from her request.** A first cut dropped "nuo" and had only a unit field ("už nagą"). The client's price request of the same day (`plans/vilnius-client-price-request-2026-12-21.md`) uses "nuo" twice plus free notes ("antras nagas +30 €", the 1–2 / 3+ nail tiers, "įskaičiuojama į procedūros kainą…"), so the unit became a general `priceNote` and the "nuo" checkbox was added (David, 2026-12-21). The note prints as a smaller line under the amount, so a long note wraps instead of widening the column; a leading separator (", …") is dropped on that line. "nuo" for duration stays dropped: she didn't ask for it.
+- **`duration` stays the booking slot length.** `durationTo` is display-only; availability and `endTime` never read it.
+- **`order` was added so the table keeps the client doc's order** (consultation first) instead of falling back to alphabetical. No order sorts last, then by name. The homepage booking wizard uses the same order on Vilnius.
+- **The seed never overwrites a service.** An empty `services` table gets the whole price list; a table with any service is never added to, so a service the admin deletes or re-slugs doesn't come back. A one-time backfill (runs only while no service has an `order`) gives the existing live rows their order, her prices, "nuo" and notes, and deactivates the retired demo services; names and durations are left alone. It writes prices because a deploy of `main` (16:26 UTC, before this fix) ran the old seed and reset her six admin edits; the code price list carries her values, so the backfill restores them. Her request thus lands with the deploy, with no hand edits on the live admin. Rejected "create missing slugs on every boot": it resurrects deleted services.
+- **Šiauliai untouched by construction.** Nullable columns via migration `20261221_120000.ts`, no data written by it, fields `admin.hidden` off Vilnius (hidden rather than removed, so both clinics keep one schema, as with `excludedServices`). The Šiauliai homepage branch and query are unchanged.
+- **Known, not fixed: Šiauliai has the same overwrite.** `seeds/service-catalog.ts` upserts name/price/duration on every Šiauliai boot. Nobody sees it there because Šiauliai's table is also code (`services-catalog.ts`, per-specialist), but an admin price edit on Šiauliai changes only the wizard and is reverted on the next deploy. Fixing it is a Šiauliai behaviour change, so it's a separate decision.
+
+## Šiauliai prices are owned by the admin too — implemented 2026-12-22
+
+Closes the "Known, not fixed" item above: Šiauliai's price list was printed from `services-catalog.ts` and its seed reset name, price, duration and `active` on every boot, so an admin edit changed only the booking wizard, and only until the next deploy. This **supersedes the Phase 5-era rule that the code catalog is the source of truth for Šiauliai prices.**
+
+- **Prices from the admin, layout still in code.** `services-catalog.ts` keeps the section headings, intros, item wording and order, and names each item's `services` row by `slug`; every amount comes from that row. Šiauliai's list has seven sections with their own copy, unlike Vilnius's flat table. Consequence: a renamed or newly added service shows in the wizard but not in the list until the catalog is edited. A deactivated or deleted service drops out of both.
+- **`priceVeneta` (nullable number) for the two-price services.** `price` stays Lina's price, because the wizard books Lina and already prints it. Empty means one price for both. Hidden on Vilnius. "Nuo", "iki" and the note are now shown in the Šiauliai admin as well; `durationTo` and `order` stay hidden there because its list uses neither.
+- **Three services got a DB row:** home visit, traumuoto nago korekcija, korekcinės nagų sistemos. They were on the list with a price nobody could edit. All are Veneta-only, so `VENETA_ONLY_SLUGS` keeps them out of the wizard; staff can now pick them in a manual booking, and they get a `/paslaugos/[slug]` page and sitemap entry like every other active service. Their durations (60/30/30 min) are placeholders the owner should check.
+- **The seed writes services once.** Empty table: full catalog. Existing rows: a one-time backfill of Veneta's prices, "nuo" and notes; name, price, duration and `active` are never touched. `order` is the "done" marker and is written last, so an interrupted backfill reruns in full.
+- **`/paslaugos/[slug]` prints the DB price on both clinics.** It used to print Šiauliai's code prices and "only Veneta, by phone" on Vilnius pages with the same slug; the phone-only note is now Šiauliai-only.
+- **Migration `20261222_120000.ts`** adds only the nullable column. After a simulated deploy on the live data shape, the rendered price list was identical to the live site's.
+- **Still in code:** the SEO description of `/paslaugos/medicininis-pedikiuras` names a price ("Kaina nuo 70 €", corrected from 40 € on 2026-12-22). It doesn't follow the admin, so it needs a code edit if Lina's price changes.
+
+## Per-clinic brand in the blog and all emails, "Blogas" in the menu — implemented 2026-12-22
+
+The Vilnius client reported Šiauliai text on `/blog`. The same leftovers were in every email template, so Vilnius patients got "Baltic Foot podologijos klinika · Šiauliai" in their booking emails.
+
+- **New `ClinicSite` fields:** `brandName`, `city`, `venue` (nominative + locative, because the email copy needs both cases) and `blogDescription`. `brandName` is separate from `clinicName`, which carries the tagline on Vilnius ("PODOTORIUM - pėdų sanatorija") and would read badly in subject lines. Vilnius calls itself a "podologijos centras", as in the client's own copy.
+- **Šiauliai output is unchanged:** all ten emails rendered byte-for-byte the same as on `main`. `email.test.ts` checks that no Vilnius email contains "Baltic Foot" or "Šiauli", and the reverse for Šiauliai.
+- **"Blogas" is in the menu on both clinics** (David). A fourth item no longer fits below about 810 px, so the compact menu now starts at 860 px instead of 700 px. The open menu used to cover its own close button on both sites; it now sits under the nav bar.
+- **Still Šiauliai copy on Vilnius:** `/paslaugos/[slug]` and the privacy policy. They need new text, not a brand swap. (Since 2026-12-22 the privacy policy names PODOTORIUM as the data controller, `site.dataController`, David's call.)
+
+## Payload 3.97.0 and Next 16.4.6 — decided and implemented 2026-12-22
+
+Upgraded every Payload package from 3.81.0 to 3.97.0, Next from 16.2.2 to 16.4.6 and React from 19.2.4 to 19.2.9.
+
+- **Latest 3.x over the smallest jump (David's call).** Payload fixed security issues in several releases between 3.88 and 3.97, and 3.97.0 is the only 3.x release without a known open advisory. Stopping at 3.88 or 3.90 would have meant another upgrade soon. Accepted costs: 16 minor releases at once, a newer Lexical editor, and a release only six days old.
+- **Next 16.4.6, not 16.5.x.** Payload 3.97 needs Next 16.4.5 or later, and 16.4.6 is the version Payload itself moved to. React stays on 19.2 to keep the change small. `package.json` uses caret ranges, so the lockfile is what holds both back.
+- **Migration `20261222_180000.ts` adds two nullable columns**, the same on both clinics: `users.reset_password_requested_at` and `media._objectkey`. Hand-written, because `migrate:create` is still broken.
+- **Compare push schemas with `S3_BUCKET` set.** The S3 plugin now adds `media._objectKey`, but only when it is enabled, so a dev push without a bucket doesn't show the column that production needs. The plugin's `alwaysInsertFields` option would give every environment one schema, but it also adds a `prefix` field to live uploads, so it was left off.
+- **Node: 22.23.5+ or 24.22.3+.** The Dockerfile's `node:24-alpine` already meets it. A devcontainer built earlier may have an older Node 24; rebuild it, then run `npm install`.
+- **Existing passwords keep working.** Payload now hashes with more iterations and re-hashes an old password on the next login. Changing a password signs out that user's other sessions.
+
+## Production dependency audit after the Payload 3.97 upgrade — implemented 2026-12-22
+
+`npm audit --omit=dev` went from 21 findings to 0. Payload, Next and React versions are unchanged.
+
+- **sharp 0.34.5 → 0.35.6.** Next 16.4.6 already requires `^0.35.5`, so there were two sharp versions installed; now there is one. Payload declares no sharp range (the app would pass it in), and the sharp calls it makes all still exist in 0.35. sharp 0.35 has no install script: a platform without a prebuilt binary now fails when sharp loads, not at `npm install`.
+- **Most other packages were updated within their allowed ranges**, in the lockfile only (`npm audit fix`, never `--force`).
+- **Three `overrides` in `package.json`**, for packages whose parent pins an old version. Each is limited to that parent:
+  - `happy-dom` 21 under `@lexical/headless`. Only its `/dom` entry uses happy-dom, and Payload doesn't import that. Newer Lexical versions ask for 21 themselves.
+  - `esbuild` 0.25 under `@esbuild-kit/core-utils`, an abandoned package that drizzle-kit lists but doesn't load. It is the version drizzle-kit already uses.
+  - `dompurify` 3.5 under `monaco-editor`. The admin loads Monaco from a CDN, so the npm copy only provides types. Without the override, `npm audit fix` downgrades Monaco to 0.53.
+- **On the next Payload upgrade, remove the overrides and run the audit again.** Keep only the ones still needed. npm doesn't apply a new override to a package already nested in the lockfile; delete that lockfile entry first.
+
+## Roles: `admin` runs the clinic, `staff` edits content — decided 2026-12-22
+
+David's decision: `staff` is a content role with **no patient data**. It can serve as the restricted login that issue #70 plans, so no third role and no migration. Rejected: `staff` as a front-desk role that handles bookings, which would have left #70 needing a new role. If a clinic hires a receptionist, that becomes a new role.
+
+| | admin | staff |
+| --- | --- | --- |
+| Users | all | read and update own record |
+| Bookings, Clients | all | none |
+| Gift vouchers | read, create, update | none |
+| Audit log, Reviews | read | none |
+| Darbo laikai, Darbo grafikas, Nedarbo laikas | all | read |
+| Services, Media | all | read, create, update |
+| Blog posts | all | all |
+| Practitioners | all | read, update |
+| Clinic settings | read, update | read, update |
+| Admin API routes, dashboard schedule | yes | no |
+
+- **Admin-only fields:** `users.role`; `notificationEmails` in clinic settings (alerts carry patient data); `practitioners.user` (it decides who may moderate which reviews, #40).
+- **Reviews are read by admins only**, because surname and email are private. The other review rules and public read on `Media` stay.
+- **Checks live in `src/lib/access.ts`**, used by collections, the global and the admin routes. They bind the admin UI and REST API; public pages, online booking, seeds and crons use the local API, which bypasses them.
+- **`access.test.ts` asserts the whole table**, and fails when a registered collection is missing from it.
+- The "staff" in older entries and in `bookings.source` means clinic personnel, not this role.
+
+## Public booking route moved to /api/booking-requests — implemented 2026-12-22
+
+The public widget's route sat at `/api/bookings`, which is also Payload's REST endpoint for the `bookings` collection. Next picks the specific file over Payload's catch-all, so in the admin a manual booking failed to save ("Internal Server Error"), bulk edit and delete failed, and the double-booking warning (T7) never appeared because its lookup got a 405.
+
+- **The public route moved, not the admin.** Payload's admin URLs are fixed, ours aren't. Rejected forwarding admin requests from our route to Payload's handlers: it keeps two meanings on one URL and has to be kept in step with Payload.
+- **No patient data is opened up.** Payload answers that URL under the collection's own access rules (admins only, see Roles above), so logged-out visitors and `staff` get a 403.
+- **`/api/reviews` stays.** It has the same shape, but Payload denies create, update and delete on `reviews`, and the admin's list and edit views never call that URL.
+- **`routeShadowing.test.ts` guards it.** It reads the route files and every collection of both clinics, and fails on any route under a collection's URL. The `reviews` exception holds only while Payload denies every write there.
+- **Temporary redirect for pages opened before the deploy.** A rewrite in `next.config.ts` sends logged-out JSON requests for `/api/bookings` to the new route; without it, those visitors would get an error until they reload. The admin always has the session cookie, so it is never redirected. Remove it any time after 2027-01.
+
+## Online booking takes today's later times, never past ones — implemented 2026-12-22
+
+The widget offered and accepted times that had already passed today (08:00 at 12:21), on both clinics: nothing compared a slot with the clock. The calendar disabled today, but the wizard still preselected it.
+
+- **Same-day booking is allowed, with no minimum notice (David's call).** A slot is bookable until it starts. Rejected: starting from tomorrow (free slots later today could only be filled by phone) and a 2-hour notice. Accepted cost: a patient can book minutes ahead, before anyone has confirmed.
+- **The rule sits in the shared slot computer** (`isUpcoming` in `src/lib/clinicTime.ts`, called by `computeDaySlots`), so both schedule modes, both availability routes and `createBooking`'s re-check follow it. Always Europe/Vilnius, never the server's or the visitor's clock.
+- **Started slots are left out, not marked unavailable**, because the wizard reads unavailable slots out as "užimta" (taken).
+- **Staff bookings still take any time.** They never go through `getAvailability`; a test covers it.
+- **A slot lost while filling in the form** (taken or started) now sends the visitor back to step 2 with a Lithuanian message and fresh times. Before, they saw the server's English error.
+
+## Vilnius manual booking requires a Specialistas — implemented 2026-12-22
+
+#18 decided that the Vilnius manual form requires the Specialistas and fills her in for a team of one, but T7 never built it. A test booking on the live site saved without one, and the public site kept offering its time: grafikas mode counts one Specialistas' bookings, so a booking without one blocks nobody.
+
+- **A field validator, not `required: true`.** `required` would make `practitioner_id` NOT NULL in the Vilnius schema, while the shared migrations keep it nullable (#15). No migration.
+- **Required on create and whenever a logged-in user saves.** Confirm, reject, cancel and reminders update without a user and are let through, so a booking whose Specialistas is missing can still be cancelled.
+- **Prefilled when exactly one Specialistas is active.** With several, staff must choose. The dropdown lists active ones only.
+- **Šiauliai is unchanged:** the field isn't registered there. The rules live in `src/lib/bookingPractitioner.ts`.
+
+## G1 (#62) — Gift voucher register (Dovanų kuponai) — implemented 2026-12-22
+
+First build ticket of spec #61 (decisions on map #54, tickets #55–#60): the coupon record, its numbers, the settings, and marking a coupon used. Vilnius only. No new product decisions; these are implementation choices made while building to the spec.
+
+- **One flag, `profile.giftCards`: `{ numberPrefix: 'PD' }` on Vilnius, `false` on Šiauliai.** An object rather than a boolean because the prefix is part of the clinic's identity and means nothing without the feature. The `gift-vouchers` collection is registered only when it is set; the settings section is hidden, not removed, on Šiauliai so both clinics keep one schema.
+- **Numbers are allocated under a Postgres advisory lock, not by retrying.** The spec said "retry on a clash", but a failed insert aborts the whole Postgres transaction, so a retry can't run inside the create hook. Instead the hook takes `pg_advisory_xact_lock` on the create's own connection, reads the year's highest number and adds one; a simultaneous order waits until the first commits. The unique index stays as the last guard. A test creates six coupons at once and fails if the lock is removed. The lock is taken only for automatic numbers. If the hook ever runs outside a transaction it throws rather than numbering unsafely.
+- **A number's year comes from the sale date (`orderedAt`), in Vilnius time**, so a coupon sold in December and entered in January keeps its year.
+- **Origin is decided on the server.** `status` and `source` are closed to the API, so whatever a staff member's browser sends is dropped, and the create hook treats anything not marked `online` by server code as a staff sale: `active` at once, `paidAt` = the sale date, `paidBy` = the user.
+- **What staff can edit narrows with the status.** Amount and recipient: only while unpaid. Buyer name and email: until the coupon is closed. Number, dates, payment method: only when creating. Delete: never, since the register is the accounting trail. **Consequence:** a coupon staff enter starts as paid, so a typo in its amount or recipient can't be edited afterwards.
+- **`validUntil` is copied onto the coupon at creation**, so changing the clinic setting never alters a coupon already sold.
+- **The payee, IBAN and seller identity are never in code or the seed.** The repository is public; the owner enters them in the admin. The seed fills only the offered amounts and the alert address, each only while empty. The IBAN is checked against its checksum on save.
+- **Personal fields are nullable columns** although the form requires them, because the later clean-up ticket blanks them and the row must still save (the `reviews` pattern).
+- **A second test run, `npm run test:vilnius`.** The clinic profile is fixed when the config loads, so one vitest process can only be one clinic; until now Vilnius behaviour could only be tested through pure functions. Files named `*.vilnius-db.test.ts` run as Vilnius against their own database (`podologija_vilnius_test`, or `VILNIUS_TEST_DATABASE_URI`) and are excluded from the default Šiauliai run. **Both runs are needed for full coverage.**
+- **Migration `20261222_130000.ts`** covers the whole feature's columns (refunds and withdrawals included), so later tickets need none. Checked on scratch databases: the gift voucher tables, columns, keys and indexes match the Payload push exactly, and up, down and up again gives the same schema. Named 130000 because the Šiauliai prices change, in progress at the same time, uses 120000.
+- **The import map entry for `GiftVoucherActions` was added by hand**, as for `ClientPicker`: regenerating under the default Šiauliai profile drops it.
+
+## G2 (#63) — Gift voucher terms (Dovanų kuponų taisyklės) — implemented 2026-12-22
+
+`/dovanu-kuponai/taisykles`, Vilnius only. Built to spec #61; these are implementation choices. ⚠️ The Lithuanian text is a draft until the client has reviewed it (launch checklist #69).
+
+- **The text is data, rendered by one component.** `giftVoucherTerms(values)` returns sections, and `GiftVoucherTerms` renders them for the page or, with inline styles, for an email. G3 puts the same thing in the order email. A test renders both and compares text and links, so the terms a buyer read and the terms they were sent can't differ. Links are absolute, so they work in both.
+- **The withdrawal section and model form use the official Lithuanian wording** of Directive 2011/83/EU, Annex I (from the EU Publications Office), filled in for a service contract. Keep that wording when editing: giving the completed official text counts as giving the withdrawal information.
+- **One official sentence is left out on purpose:** the one saying a buyer who asked for the service to start early pays for the part already provided. We never ask for that request, and #60 decided on a full refund even for a used coupon.
+- **The page is up when the flag is on and the seller details are filled in**, whatever the valid-until date, because coupons already sold need the terms after sales stop. Otherwise it is a 404.
+- **What a coupon covers is `profile.giftCards.covers`**, one phrase for the terms, and later the order page and the coupon.
+- **It links ahead to G5's withdrawal page**, `/dovanu-kuponai/atsisakyti`, which returns 404 until G5 lands. Don't fill in the seller details on the live site before then.
+- **Not promised, because not decided:** how soon the coupon is sent after payment.
+
+## G3 (#64) — Ordering a gift voucher online — implemented 2026-12-22
+
+`/dovanu-kuponai`, `POST /api/gift-voucher-orders`, the menu item, the payment email and the owner alert. Built to spec #61; these are implementation choices.
+
+- **One answer to "are sales open?"** The menu, sitemap, page and route all ask `loadGiftVoucherOffer` (settings plus the pure `salesOpen` rule), so they open and close together. Šiauliai's menu never makes the query.
+- **The payee and IBAN are not on the page before an order.** They arrive with the order's answer and in the email.
+- **The payment deadline is set in the create hook**, beside the number and the first status, so an online order can't exist without one.
+- **A dropped honeypot order answers 201 with no order in it.** Unlike a review, a fake success would leave a real person (a browser extension can fill hidden fields) waiting for a coupon, so the form then asks them to write to the clinic.
+- **Names are refused if they contain a link or run past 100 characters.** The email goes to an address nobody has verified, so the form must not carry someone else's message. The recipient needs a first and last name.
+- **The form's email rule is Payload's own pattern**, so an address the register would refuse is a field error, not a server error.
+- **The confirmation says the email is being sent, not that it arrived**: `sendEmail` only logs failures. The screen carries the same payment details.
+- **The email subject carries the coupon number.** That was the only change `sendEmail` needed; attachments and a success result come with the coupon email (G4).
+- **The compact menu starts at 1040 px while the item shows** (860 px otherwise): five items don't fit below that.
+- **The order email links to G5's withdrawal page**, so the G2 note stands: no payment or seller details on the live site before G5 lands.
+
+## G4 (#65) — Marking paid, and the coupon PDF — implemented 2026-12-22
+
+„Pažymėti apmokėtu“, the A5 coupon PDF, its email, and the resend and download buttons. Built to spec #61 and prototype variant B; these are implementation choices.
+
+- **`@react-pdf/renderer` draws the PDF** from a React component, without a headless browser. It is imported only when a coupon is issued, so Šiauliai never loads it. `unpdf` (dev only) reads the PDF back in the tests.
+- **The site's typefaces are embedded from files in the repo** (`src/lib/giftVoucherPdf/fonts`, open licence, licence texts beside them). The PDF standard fonts have no Lithuanian letters, and downloading fonts at run time would make a coupon depend on Google.
+- **The buyer's details and the withdrawal link can't reach the PDF**: neither is among the module's inputs. The recipient holds that page.
+- **A long recipient name gets a smaller size**, so the coupon always stays on one page. Names are never shortened.
+- **`sendEmail` returns whether the mail service accepted the message** and takes attachments. Existing callers ignore the result, so a failed email still never breaks a booking. It also gives up after 15 seconds, because staff now wait for the coupon email.
+- **`couponSentAt` is the sent marker.** A failed email leaves the coupon valid and the field empty; the admin then says the coupon wasn't sent and offers to send it. "Sent" means accepted by the mail service, not delivered.
+- **A staff sale is emailed inside the create's transaction**, so the page staff land on already shows whether it went out. A coupon already past its date isn't sent. **Consequence:** entering an old coupon together with the buyer's address emails the buyer, so the field's hint says to add the address later in that case.
+- **The coupon email carries the withdrawal link only for online orders, and only within the 14 days.** A desk sale has no legal right to withdraw (#60). The link now fills in the coupon number, in the order email too.
+- **Paid after the coupon would be out of date:** refused, with a reminder to return the transfer.
+- **The buttons wait for unsaved edits to be saved**, because the server sends to the saved address and a refresh would drop the edits.
+- **Gift vouchers are for the `admin` role only**, and so is their section of the clinic settings. The spec let any logged-in user act on a coupon, but it was written before the roles were defined: coupons hold buyers' personal data, and that section holds the bank account buyers pay into.
+- **The public order route moved to `/api/gift-voucher-orders`.** At `/api/gift-vouchers` it took the admin's own save address, so staff could not create a coupon: the clash `routeShadowing.test.ts` now guards against.
+
+## G5 (#66) — Withdrawing, and refunds — implemented 2026-12-22
+
+`/dovanu-kuponai/atsisakyti`, its emails, „Atsisakyti pirkėjo prašymu“ and „Pažymėti grąžintu“. Built to #60; these are implementation choices.
+
+- **Every status change locks the coupon's row first** (`changeVoucher` in `giftVouchers.ts`), and checks and writes in that one transaction. Paid and withdrawn at the same moment could otherwise leave a valid coupon whose buyer was told there is nothing to pay. Marking paid and used go through it too.
+- **One route for both steps**, `/api/gift-voucher-withdrawals`: it withdraws only on `confirm: true`. Both steps count towards the 10 attempts per hour, because checking the details answers the same question a guesser would ask.
+- **The server repeats every check on confirming.** The summary the buyer saw is never trusted.
+- **The buyer's confirmation email is waited for**, unlike the other emails: it is their proof, so the screen says if it didn't go out. The withdrawal stands either way.
+- **Staff can withdraw after day 14**, since a buyer may have written in time. The refund date counts from the day staff enter it, so the confirmation dialog says to count from the buyer's letter if that was earlier.
+- **The alert goes out for a staff withdrawal too**: the person at the desk may not be the one who makes the transfer.
+- **Marking a withdrawn coupon paid is refused with a reminder to return the transfer**, because a buyer can withdraw after sending the money but before it arrives.
+- **„Atsisakyti sutarties čia“ sits in the footer's link column**, not in the faint bottom line: the law asks for it to be easy to see. It follows the terms page, so it stays after sales stop. `Footer` is now async; without gift vouchers it makes no query.
+
+## G6 (#67) — Daily gift voucher clean-up — implemented 2026-12-22
+
+`runGiftVoucherMaintenance`, called by the retention cron that already runs daily. Built to #56 and #60; these are implementation choices.
+
+- **One function says when a coupon closed** (`closedDay` in the rules file), and blanking and deleting both ask it. It answers "not closed" while a refund is owed, so neither can happen before the money has gone back.
+- **Each change checks the coupon again under the row lock** (`changeVoucher`), because staff may be marking it paid or used at that moment.
+- **A day has to be over, in Vilnius time**, before a deadline counts as passed.
+- **A lapsed order can no longer be marked paid once its names are gone.** Until then a late transfer still brings it back. After six months there is no recipient to print, so staff are told to create a new coupon or return the money.
+- **Šiauliai's cron answer is unchanged**: the `giftVouchers` counts appear only where the register exists.
+
+## G7 (#68) — Privacy policy section for gift vouchers — implemented 2026-12-22
+
+- **The section takes its periods from the constants the clean-up uses**, so the policy and the site can't disagree.
+- **It names the seller as responsible for this data** when the settings do: the coupons are sold by a person, not by the clinic brand in section 1.
+- **The coupon PDF now carries a privacy line**, as #55 decided. G4 had left it out. The recipient never sees the order page, so it is the only place they can be told.
+- **The six-month period covers the site's records only.** Order and alert emails stay in the clinic's mailbox until someone deletes them.
+
+## Gift vouchers: correcting a paid coupon, and the sending time — implemented 2026-12-23
+
+The client's answers to two open questions. The first supersedes the G1 line that locks the amount and recipient once a coupon is paid.
+
+- **The recipient can be fixed until the coupon is used, expired or withdrawn.** The amount too, on a coupon staff entered.
+- **A paid online order's amount stays locked**: it is what the buyer transferred, and what a refund would return.
+- **A correction isn't emailed automatically.** Staff resend the coupon; the earlier amount and name are not kept.
+- **"Per 2 darbo dienas" is one constant** (`COUPON_SENT_WITHIN`), used on the order page, in the terms and in the order email. Staff keep the promise by marking coupons paid in time; nothing reminds them.
+
+## Prices and times by nail count — implemented 2026-12-23
+
+The Vilnius client's prices and visit times for six services depend on how many nails are treated, or which. The form asked neither, so a patient saw too low a price and the calendar reserved too little time. Client approved the question and sent the prices and times.
+
+- **A list of options per service** (`services.options`: label, price, "nuo"/"iki", note, shown time, reserved time), not "first nail + each next nail". Her prices are tiers (1–2 / 3+), ranges and sizes (thumb / small nail), which no per-nail formula covers. The label is free text and identifies the option, so it must be unique within a service.
+- **The price list and the form read the same options.** The form shows a range as "nuo 120 €", the price list as "120–140 €" (client's request). Once a service has options, its own price, duration and note are not shown.
+- **The upper end of each time range is reserved** (client's request). The lower end is display only.
+- **A booking keeps the option's label, price and minutes**, so editing an option later doesn't move or reprice existing bookings. `durationOverride` still wins.
+- **Online, choosing an option is required**; the server refuses a booking without one, including from a page opened before the change. Staff may leave it empty, and then the service's own duration is reserved.
+- **"Nežinau" switches to the consultation** (`konsultacija`) and says so. It is hidden if that service isn't offered.
+- **A one-time seed step writes the client's options to the live services**, in one transaction and only while no service has any. It also clears the notes that carried these prices. Nothing else she edited in the admin is touched.
+- **Worked out from her message, to be confirmed by her:** correction systems for 2, 3 and 4+ nails (60 € and 30–45 min times the count); two big nails or two thumbs, where she gave a time but no price, show "100 € / 70 € už nagą"; one ingrown or damaged nail stays "nuo 60 €".
+- **Vilnius only.** The columns exist on both clinics (migration `20261223_120000.ts`, all nullable); the fields are hidden on Šiauliai.
+
+## SMS reminders brought up to date with main — implemented 2026-12-28
+
+PR #36 was built before gift vouchers, the Payload upgrade and pricing by nail count. Its design stands (Brevo, link only, see the 2026-12-18 entry); these are the changes made while merging `main` in.
+
+- **An SMS that Brevo refuses falls back to the email reminder.** `sendSms` now says whether Brevo accepted the message. Before, a refusal (no credits, sender not approved) still marked the reminder as sent, so turning SMS on early would have ended all reminders for patients with a phone. With no email either, the booking stays unmarked and counts as failed. "Accepted" is not "delivered".
+- **Reminders now reach bookings entered by staff, on both clinics.** The admin date picker stores noon, online bookings midnight, and the query asked for midnight exactly. It now takes the whole day. For Šiauliai this is a deliberate change: those patients start getting the email reminder.
+- **Brevo's `/transactionalSMS/send`**, because `/sms` is deprecated, with `unicodeEnabled`, which Lithuanian letters need and which is off by default.
+- **The message uses `brandName` and a short date** to stay within two billed segments (134 characters); a test guards it. The default sender is `PODOTORIUM`.
+- **The link does nothing once the visit has started**, so an old SMS can't cancel a past booking.
+- **The migration is now `20261228_120000`**, so it still runs last. Same two nullable columns.

@@ -26,6 +26,8 @@ export function generateMetadata(): Metadata {
   return {
     title: site.metaTitle,
     description: site.metaDescription,
+    // Only clinics that set keywords get the tag (Šiauliai never had one).
+    ...(site.metaKeywords ? { keywords: site.metaKeywords } : {}),
     icons: {
       icon: '/images/favicon.png',
     },

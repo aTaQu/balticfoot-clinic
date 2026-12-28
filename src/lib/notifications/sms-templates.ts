@@ -6,18 +6,18 @@
  * in `sendReminders`, gated on `profile.sms`).
  *
  * The clinic brand goes in the body. Kept short: Lithuanian diacritics force
- * UCS-2 encoding (70 chars/segment), so the wording aims to stay within ~2
- * segments. Purely informational (a reminder is a transactional service message,
+ * UCS-2 encoding, where two billed segments hold 134 characters; a test keeps
+ * the message within that. Purely informational (a reminder is a transactional service message,
  * never marketing).
  */
 
 export interface ReminderSmsArgs {
-  clinicName: string
-  /** Pre-formatted Lithuanian date, e.g. "2026 m. balandžio 15 d." */
+  brandName: string
+  /** Short date, e.g. "2026-04-15" (the long form costs a third segment). */
   date: string
   /** Start time, e.g. "14:00". */
   time: string
-  /** Absolute confirm/cancel link, e.g. "https://www.podologija-vilnius.lt/v/<token>". */
+  /** Absolute confirm/cancel link, e.g. "https://www.podotorium.lt/v/<token>". */
   link: string
 }
 
@@ -25,9 +25,9 @@ export interface ReminderSmsArgs {
  * Day-before reminder with a single confirm/cancel affordance: tap the link to a
  * page with Patvirtinti / Atšaukti buttons (Option A — link-only, no SMS reply).
  */
-export function buildReminderSms({ clinicName, date, time, link }: ReminderSmsArgs): string {
+export function buildReminderSms({ brandName, date, time, link }: ReminderSmsArgs): string {
   return (
-    `${clinicName}: primename apie vizitą ${date} ${time}. ` +
+    `${brandName}: primename apie vizitą ${date} ${time}. ` +
     `Patvirtinkite arba atšaukite: ${link}`
   )
 }

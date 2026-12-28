@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useDocumentInfo, useFormFields } from '@payloadcms/ui'
+import { findServiceOption } from '@/lib/serviceOptions'
 import { addMinutes, hasBookingOverlap, type ExistingBooking } from '@/lib/bookingOverlap'
 
 /**
@@ -24,6 +25,9 @@ export function BookingOverlapWarning() {
   const date = useFormFields(([fields]) => fields?.date?.value as string | undefined)
   const timeSlot = useFormFields(([fields]) => fields?.timeSlot?.value as string | undefined)
   const service = useFormFields(([fields]) => fields?.service?.value as string | number | undefined)
+  const serviceOption = useFormFields(
+    ([fields]) => fields?.serviceOption?.value as string | undefined,
+  )
   const practitioner = useFormFields(([fields]) => fields?.practitioner?.value as string | number | undefined)
   const durationOverride = useFormFields(
     ([fields]) => fields?.durationOverride?.value as number | undefined,
@@ -43,7 +47,7 @@ export function BookingOverlapWarning() {
 
     ;(async () => {
       try {
-        // Resolve the candidate's duration (override wins, else service default).
+        // Resolve the candidate's duration (override, else the option, else the service).
         let duration = typeof durationOverride === 'number' ? durationOverride : null
         if (duration == null) {
           const sRes = await fetch(`/api/services/${service}?depth=0`, {
@@ -52,7 +56,9 @@ export function BookingOverlapWarning() {
           })
           if (!sRes.ok) return
           const sJson = await sRes.json()
-          duration = typeof sJson?.duration === 'number' ? sJson.duration : null
+          duration =
+            findServiceOption(sJson, serviceOption)?.duration ??
+            (typeof sJson?.duration === 'number' ? sJson.duration : null)
         }
         if (duration == null || duration <= 0) return
 
@@ -99,7 +105,7 @@ export function BookingOverlapWarning() {
       cancelled = true
       controller.abort()
     }
-  }, [id, date, timeSlot, service, practitioner, durationOverride])
+  }, [id, date, timeSlot, service, serviceOption, practitioner, durationOverride])
 
   if (!overlap) return null
 

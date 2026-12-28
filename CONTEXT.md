@@ -17,6 +17,12 @@ A bookable service offered by the clinic (e.g. konsultacija, medicininis
 pedikiūras). A Rezervacija references exactly one Paslauga. Defined by name,
 price, duration in minutes, and a URL slug.
 
+**Variantas** (pl. **Variantai**):
+One of a Paslauga's prices and durations by the number or size of the nails
+("2 nagai", "Didelis nagas"). Vilnius only. A Paslauga that has any is always
+booked online as one of them, and the Rezervacija keeps the chosen one's name,
+price and minutes as they were at booking time.
+
 **Darbo laikas** (pl. **Darbo laikai**):
 A specific date + time range the owner publishes as open for online booking.
 The clinic's default state is **closed**: no slot is bookable online unless it
@@ -95,6 +101,22 @@ publication. The Atsiliepimas is erased at once and cannot be restored. Not to
 be confused with Pašalinimas, which is the clinic's act.
 _Avoid_: bare Atšaukimas for this — *atšaukti* already means cancelling a
 Rezervacija (status *Atšaukta*).
+
+**Dovanų kuponas** (pl. **Dovanų kuponai**):
+A prepaid voucher for a set amount, bought for a named recipient and identified
+by its number (e.g. PD-2026-001). One order is one Dovanų kuponas: ordering it
+online, paying for it and using it at the clinic are stages of the same thing,
+not separate records. Paid by bank transfer, or bought at the clinic's
+reception. Used at the clinic, never in online booking.
+_Avoid_: Dovanų kortelė, Sertifikatas, Užsakymas (as a separate thing from the
+kuponas).
+
+**Sutarties atsisakymas** (the buyer's withdrawal from a Dovanų kuponas purchase):
+The buyer's legal right to back out of buying a Dovanų kuponas within 14 days,
+without giving a reason, and get the money back. Only the buyer can withdraw,
+never the recipient.
+_Avoid_: Atšaukimas (already means cancelling a Rezervacija), Grąžinimas (that
+is the refund that follows a withdrawal, not the withdrawal itself).
 
 **Klinikos nustatymai** (always plural — a Payload global):
 The clinic's contact details, advertised working hours, slot interval, and open

@@ -7,23 +7,41 @@ import Footer from '@/components/Footer'
 import BookingWizard from '@/components/BookingWizard/BookingWizard'
 import ScrollRevealInit from '@/components/ScrollRevealInit'
 import { SITE_URL } from '@/lib/constants'
-import { ALL_SERVICE_ITEMS } from '@/lib/services-catalog'
-import { resolveProfile } from '@/lib/profile'
+import { VENETA_ONLY_SLUGS } from '@/lib/services-catalog'
+import { bookingClinicLabel, resolveProfile, type ClinicKey } from '@/lib/profile'
 import { offeredServices, type RelationshipValue } from '@/lib/practitioners'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
-  title: 'Registracija vizitui | Baltic Foot',
-  description:
-    'Užsiregistruokite vizitui Baltic Foot podologijos klinikoje Šiauliuose. Pasirinkite paslaugą ir patogų laiką.',
-  alternates: { canonical: `${SITE_URL}/rezervacija/` },
+// Per-clinic title/description. Šiauliai's are verbatim the strings this page
+// always had; a new clinic must add its own entry (type-checked by ClinicKey).
+const META: Record<ClinicKey, { title: string; description: string }> = {
+  siauliai: {
+    title: 'Registracija vizitui | Baltic Foot',
+    description:
+      'Užsiregistruokite vizitui Baltic Foot podologijos klinikoje Šiauliuose. Pasirinkite paslaugą ir patogų laiką.',
+  },
+  vilnius: {
+    title: 'Registracija vizitui | PODOTORIUM - pėdų sanatorija',
+    description:
+      'Užsiregistruokite vizitui PODOTORIUM podologijos centre Vilniuje, Linkmenų g. 13. Pasirinkite paslaugą ir patogų laiką.',
+  },
+}
+
+export function generateMetadata(): Metadata {
+  const meta = META[resolveProfile().key]
+  return {
+    title: meta.title,
+    description: meta.description,
+    alternates: { canonical: `${SITE_URL}/rezervacija` },
+  }
 }
 
 type Props = { searchParams: Promise<{ service?: string }> }
 
 export default async function RezervacijaPage({ searchParams }: Props) {
   const { service: serviceSlug } = await searchParams
+  const profile = resolveProfile()
 
   const payload = await getPayload({ config: configPromise })
 
@@ -31,8 +49,10 @@ export default async function RezervacijaPage({ searchParams }: Props) {
     payload.find({
       collection: 'services',
       where: { active: { equals: true } },
-      sort: 'name',
-      limit: 20,
+      // Vilnius: the admin's price-list order, as on its homepage. Šiauliai's
+      // `order` is hidden in the admin, so it stays alphabetical.
+      sort: profile.key === 'vilnius' ? ['order', 'name'] : 'name',
+      limit: 200,
     }),
     payload.findGlobal({ slug: 'clinic-settings' }) as Promise<ClinicSetting>,
   ])
@@ -45,7 +65,6 @@ export default async function RezervacijaPage({ searchParams }: Props) {
   //   practitioner concept.
   // - grafikas (Vilnius): auto-select the launch team-of-one practitioner and
   //   show only the services they offer (opt-out set, ticket #17).
-  const profile = resolveProfile()
   let services: Service[]
   let practitionerId: string | number | null = null
 
@@ -65,11 +84,10 @@ export default async function RezervacijaPage({ searchParams }: Props) {
     practitionerId = selected?.id ?? null
     services = offeredServices(allServices, selected?.excludedServices)
   } else {
-    const venetaOnlySlugs = new Set(
-      ALL_SERVICE_ITEMS.filter((i) => i.venetaOnly && i.slug).map((i) => i.slug as string),
-    )
-    services = allServices.filter((s) => !venetaOnlySlugs.has(s.slug))
+    services = allServices.filter((s) => !VENETA_ONLY_SLUGS.has(s.slug))
   }
+
+  const clinicLabel = bookingClinicLabel(profile.site)
 
   return (
     <>
@@ -81,6 +99,9 @@ export default async function RezervacijaPage({ searchParams }: Props) {
           preselectedSlug={serviceSlug ?? null}
           phone={settings.phone}
           practitionerId={practitionerId}
+          // Only clinics with their own brand pass a label (Šiauliai keeps the
+          // wizard's default and its props stay exactly as before).
+          {...(clinicLabel ? { clinicLabel } : {})}
         />
       </main>
       <Footer

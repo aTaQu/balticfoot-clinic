@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import configPromise from '@payload-config'
 import { getAvailableDates } from '@/lib/availability'
+import { clinicNow } from '@/lib/clinicTime'
 import { resolveProfile } from '@/lib/profile'
 
 export const dynamic = 'force-dynamic'
@@ -9,7 +10,7 @@ export const dynamic = 'force-dynamic'
 export async function GET(request: NextRequest) {
   const { searchParams } = request.nextUrl
   const service = searchParams.get('service') ?? ''
-  const from = searchParams.get('from') ?? new Date().toISOString().split('T')[0]
+  const from = searchParams.get('from') ?? clinicNow().date
   const daysParam = searchParams.get('days')
   const days = daysParam ? parseInt(daysParam, 10) : 120
   // Optional practitioner (grafikas mode). Omitted ⇒ Šiauliai path byte-for-byte.
@@ -24,7 +25,7 @@ export async function GET(request: NextRequest) {
 
   try {
     const payload = await getPayload({ config: configPromise })
-    const result = await getAvailableDates(payload, from, days, service, resolveProfile(), practitioner)
+    const result = await getAvailableDates(payload, from, days, service, resolveProfile(), practitioner, new Date(), searchParams.get('option'))
 
     if ('error' in result) {
       return NextResponse.json({ error: result.error }, { status: result.status })

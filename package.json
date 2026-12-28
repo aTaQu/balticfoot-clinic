@@ -10,30 +10,44 @@
     "lint": "next lint",
     "generate:importmap": "payload generate:importmap",
     "generate:types": "payload generate:types",
-    "test": "DATABASE_URI=${DATABASE_URI} PAYLOAD_SECRET=${PAYLOAD_SECRET} RESEND_API_KEY=${RESEND_API_KEY:-test} SMSAPI_TOKEN=${SMSAPI_TOKEN:-test} vitest run"
+    "test": "DATABASE_URI=${DATABASE_URI} PAYLOAD_SECRET=${PAYLOAD_SECRET} RESEND_API_KEY=${RESEND_API_KEY:-test} SMSAPI_TOKEN=${SMSAPI_TOKEN:-test} vitest run",
+    "test:vilnius": "DATABASE_URI=${VILNIUS_TEST_DATABASE_URI:-postgresql://postgres@localhost:5432/podologija_vilnius_test} PAYLOAD_SECRET=${PAYLOAD_SECRET:-test} vitest run --config vitest.vilnius.config.ts"
   },
   "dependencies": {
-    "@payloadcms/db-postgres": "^3.81.0",
-    "@payloadcms/next": "^3.81.0",
-    "@payloadcms/richtext-lexical": "^3.81.0",
-    "@payloadcms/storage-s3": "^3.81.0",
+    "@payloadcms/db-postgres": "^3.97.0",
+    "@payloadcms/next": "^3.97.0",
+    "@payloadcms/richtext-lexical": "^3.97.0",
+    "@payloadcms/storage-s3": "^3.97.0",
     "@react-email/components": "^1.0.10",
     "@react-email/render": "^2.0.4",
+    "@react-pdf/renderer": "^4.9.2",
     "graphql": "^16.13.2",
-    "next": "^16.2.1",
-    "payload": "^3.81.0",
-    "react": "^19.2.4",
-    "react-dom": "^19.2.4",
-    "sharp": "^0.34.5"
+    "next": "^16.4.6",
+    "payload": "^3.97.0",
+    "react": "^19.2.9",
+    "react-dom": "^19.2.9",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
-    "eslint-config-next": "^16.2.1",
+    "eslint-config-next": "^16.4.6",
     "playwright": "^1.59.1",
     "typescript": "^5",
+    "unpdf": "^3.1.0",
     "vitest": "^4.1.2"
+  },
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "^0.25.12"
+    },
+    "@lexical/headless": {
+      "happy-dom": "^21.0.4"
+    },
+    "monaco-editor": {
+      "dompurify": "^3.4.19"
+    }
   }
 }

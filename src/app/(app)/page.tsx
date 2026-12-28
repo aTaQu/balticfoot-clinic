@@ -18,8 +18,9 @@ import BookingWizard from '@/components/BookingWizard/BookingWizard'
 import Footer from '@/components/Footer'
 import ScrollRevealInit from '@/components/ScrollRevealInit'
 import { SITE_URL } from '@/lib/constants'
-import { ALL_SERVICE_ITEMS } from '@/lib/services-catalog'
+import { VENETA_ONLY_SLUGS } from '@/lib/services-catalog'
 import { resolveProfile } from '@/lib/profile'
+import VilniusHomepage from '@/components/vilnius/VilniusHomepage'
 
 export const metadata: Metadata = {
   alternates: { canonical: `${SITE_URL}/` },
@@ -47,7 +48,7 @@ export default async function Home() {
     payload.find({
       collection: 'services',
       where: { active: { equals: true } },
-      limit: 20,
+      limit: 200,
       sort: 'name',
     }),
     payload.findGlobal({ slug: 'clinic-settings' }) as Promise<ClinicSetting>,
@@ -56,10 +57,7 @@ export default async function Home() {
   const allServices = servicesResult.docs as Service[]
 
   // Veneta-only services are bookable by phone only — exclude from the wizard.
-  const venetaOnlySlugs = new Set(
-    ALL_SERVICE_ITEMS.filter((i) => i.venetaOnly && i.slug).map((i) => i.slug as string),
-  )
-  const bookableServices = allServices.filter((s) => !venetaOnlySlugs.has(s.slug))
+  const bookableServices = allServices.filter((s) => !VENETA_ONLY_SLUGS.has(s.slug))
 
   const openDays = settings.openDays ?? []
 
@@ -87,6 +85,19 @@ export default async function Home() {
   const daysLabel = openDays.length > 1 ? `${firstDay}–${lastDay}` : firstDay
   const hoursDisplay = `${daysLabel}\n${settings.workingHoursStart}–${settings.workingHoursEnd}`
 
+  // Vilnius (PODOTORIUM) has its own homepage content (client doc 2026-12-08).
+  // Everything below this branch is the Šiauliai homepage, unchanged.
+  if (profile.key === 'vilnius') {
+    return (
+      <VilniusHomepage
+        settings={settings}
+        hoursDisplay={hoursDisplay}
+        mapUrl={profile.site.mapUrl}
+        jsonLd={jsonLd}
+      />
+    )
+  }
+
   return (
     <>
       <script
@@ -97,7 +108,7 @@ export default async function Home() {
       <Navigation />
       <main>
         <Hero phone={settings.phone} />
-        <Services />
+        <Services services={allServices} />
         <Trust />
         {profile.multiPractitioner ? (
           <PractitionersTeam />
@@ -115,6 +126,7 @@ export default async function Home() {
           email={settings.email}
           address={settings.address}
           hoursDisplay={hoursDisplay}
+          mapUrl={profile.site.mapUrl}
         />
       </main>
       <Footer

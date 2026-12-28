@@ -6,6 +6,7 @@ import { resolveProfile, type ClinicProfile } from './profile'
 import { getTomorrowVilnius } from './time'
 import { generateActionToken } from './patientBookingReply'
 import { SITE_URL } from './constants'
+import { withOptionLabel } from './serviceOptions'
 
 export type RemindersResult = { sent: number; failed: number }
 
@@ -45,13 +46,16 @@ export async function sendReminders(
 ): Promise<RemindersResult> {
   const date = tomorrow ?? getTomorrowVilnius()
 
-  // Payload stores date as ISO timestamp at midnight UTC; query with equals on date string
+  // A range, not equality: online bookings are stored at midnight UTC, but the
+  // admin date picker stores noon, so `equals` never found staff bookings.
+  const nextDay = new Date(new Date(date).getTime() + 86_400_000).toISOString().split('T')[0]
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const { docs: bookings } = await payload.find({
     collection: BOOKINGS as any,
     where: {
       and: [
-        { date: { equals: date } },
+        { date: { greater_than_equal: date } },
+        { date: { less_than: nextDay } },
         { status: { equals: 'confirmed' } },
         { reminderSent: { equals: false } },
       ],
@@ -68,13 +72,14 @@ export async function sendReminders(
   for (const booking of bookings) {
     const serviceName =
       typeof booking.service === 'object'
-        ? (booking.service as Service).name
+        ? withOptionLabel((booking.service as Service).name, booking.serviceOption)
         : ''
 
     const formattedDate = formatDateLT(booking.date as string)
     const channel = selectReminderChannel(profile, booking)
 
     try {
+      let smsAccepted = false
       if (channel === 'sms') {
         // Ensure the booking has a confirm/cancel link token, then send via
         // Brevo SMS. The provider module is imported dynamically ONLY here, so
@@ -95,17 +100,23 @@ export async function sendReminders(
         const link = `${SITE_URL}/v/${token}`
         const { sendSms } = await import('./notifications/sms')
         const { buildReminderSms } = await import('./notifications/sms-templates')
-        await sendSms(
+        smsAccepted = await sendSms(
           booking.patientPhone as string,
           buildReminderSms({
-            clinicName: profile.site.clinicName,
-            date: formattedDate,
+            brandName: profile.site.brandName,
+            date,
             time: booking.timeSlot as string,
             link,
           }),
         )
-      } else {
-        // Today's email path, unchanged.
+      }
+
+      // The email rung: every booking without a phone (and all of Šiauliai), and
+      // an SMS Brevo refused (no credits, sender not approved).
+      if (!smsAccepted) {
+        if (channel === 'sms' && !booking.patientEmail) {
+          throw new Error('SMS not accepted and there is no email to fall back to')
+        }
         await sendEmail('booking-reminder', booking.patientEmail as string, {
           patientName: booking.patientName as string,
           serviceName,

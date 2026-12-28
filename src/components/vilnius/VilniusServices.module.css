@@ -1,0 +1,179 @@
+.services {
+  background: var(--cream);
+  padding: 8rem 0;
+}
+
+.header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 2rem;
+  margin-bottom: 3rem;
+}
+.header h2 { margin-bottom: 0.75rem; }
+.header p {
+  color: var(--stone);
+  font-size: 0.95rem;
+  max-width: 460px;
+}
+.headerActions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  align-items: flex-end;
+  flex-shrink: 0;
+}
+.headerActions :global(.btn) { white-space: nowrap; }
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.95rem;
+}
+.table thead th {
+  text-align: left;
+  font-family: var(--font-dm-sans), 'DM Sans', sans-serif;
+  font-size: 0.72rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--sage);
+  padding: 0 1rem 0.9rem 0;
+  border-bottom: 1px solid rgba(107, 94, 82, 0.25);
+}
+.table tbody tr {
+  border-bottom: 1px solid rgba(107, 94, 82, 0.12);
+  transition: background 0.2s ease;
+}
+.table tbody tr:hover { background: rgba(138, 158, 140, 0.07); }
+.table td,
+.table tbody th {
+  padding: 1rem 1rem 1rem 0;
+  vertical-align: middle;
+}
+
+.name {
+  text-align: left;
+  font-weight: 400;
+  color: var(--soil);
+}
+.duration {
+  color: var(--stone);
+  white-space: nowrap;
+}
+.price {
+  font-family: var(--font-cormorant), 'Cormorant Garamond', serif;
+  font-size: 1.2rem;
+  font-weight: 500;
+  color: var(--terra);
+}
+.amount { white-space: nowrap; }
+/* "už nagą", "antras nagas +30 €": a smaller line under the amount. Capped so
+   a long note wraps instead of widening the price column. */
+.priceNote {
+  display: block;
+  max-width: 16rem;
+  margin-top: 0.15rem;
+  font-family: var(--font-dm-sans), 'DM Sans', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--stone);
+}
+/* A service priced by nail count: its name, then one indented line per option,
+   held together by a single border at the end. */
+.table tbody tr.optionsHead,
+.table tbody tr.option { border-bottom: none; }
+.table tbody tr.option:has(+ tr:not(.option)),
+.table tbody tr.option:last-child { border-bottom: 1px solid rgba(107, 94, 82, 0.12); }
+.table tbody tr.optionsHead th,
+.table tbody tr.optionsHead td { padding-bottom: 0.35rem; }
+.table tbody tr.option th,
+.table tbody tr.option td { padding-top: 0.2rem; padding-bottom: 0.2rem; }
+.table tbody tr.option:has(+ tr:not(.option)) :is(th, td),
+.table tbody tr.option:last-child :is(th, td) { padding-bottom: 1rem; }
+.table tbody tr.option .optionName {
+  padding-left: 1.25rem;
+  text-align: left;
+  font-weight: 400;
+  font-size: 0.9rem;
+  color: var(--stone);
+}
+.optionNote {
+  font-family: var(--font-dm-sans), 'DM Sans', sans-serif;
+  font-size: 0.78rem;
+  font-weight: 400;
+  color: var(--stone);
+}
+.book {
+  text-align: right;
+  white-space: nowrap;
+}
+.book a {
+  font-size: 0.85rem;
+  color: var(--stone);
+  text-decoration: none;
+  border-bottom: 1px solid transparent;
+  transition: color 0.2s, border-color 0.2s;
+}
+.book a:hover {
+  color: var(--terra);
+  border-color: var(--terra);
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 700px) {
+  .services { padding: 5rem 0; }
+  .header {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .headerActions { align-items: stretch; }
+
+  /* Stack each row: name on top, duration · price · link underneath */
+  .table thead { display: none; }
+  .table tbody tr {
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    column-gap: 1rem;
+    padding: 1rem 0;
+  }
+  .table td,
+  .table tbody th { padding: 0; }
+  .name {
+    grid-column: 1 / -1;
+    margin-bottom: 0.35rem;
+  }
+  .duration { align-self: center; }
+  .price { text-align: left; }
+
+  .table tbody tr.optionsHead {
+    grid-template-columns: 1fr auto;
+    align-items: baseline;
+    padding: 1rem 0 0.25rem;
+  }
+  .optionsHead .name { grid-column: auto; margin-bottom: 0; }
+  .table tbody tr.option {
+    grid-template-columns: minmax(0, 1fr) auto 5.5rem;
+    column-gap: 0.6rem;
+    align-items: baseline;
+    padding: 0.15rem 0;
+  }
+  .table tbody tr.option:has(+ tr:not(.option)),
+  .table tbody tr.option:last-child { padding-bottom: 1rem; }
+  .table tbody tr.optionsHead :is(th, td),
+  .table tbody tr.option td,
+  .table tbody tr.option:has(+ tr:not(.option)) :is(th, td),
+  .table tbody tr.option:last-child :is(th, td) { padding-bottom: 0; }
+  .table tbody tr.option .optionName { padding: 0 0 0 0.75rem; }
+  .option .duration { font-size: 0.85rem; }
+  .option .price { text-align: right; }
+}

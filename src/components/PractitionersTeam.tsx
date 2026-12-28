@@ -37,20 +37,25 @@ export default async function PractitionersTeam() {
     limit: 50,
   })
   const practitioners = result.docs as unknown as PractitionerCard[]
+  // A team of one (the Vilnius launch) gets a photo-beside-bio layout and a
+  // singular heading instead of a lone stretched card under "Mūsų komanda".
+  const single = practitioners.length === 1
 
   return (
     <section className={styles.team} id="apie" aria-labelledby="team-heading">
       <div className="container">
         <div className={`${styles.header} reveal`}>
-          <div className="section-label">Mūsų komanda</div>
+          <div className="section-label">{single ? 'Specialistė' : 'Mūsų komanda'}</div>
           <h2 id="team-heading">Patirtis, kuria galima pasitikėti</h2>
-          <p className={styles.intro}>
-            Patirtis, kruopštumas ir individualus požiūris — vertybės, kuriomis
-            mūsų specialistai vadovaujasi kiekvieną dieną.
-          </p>
+          {single ? null : (
+            <p className={styles.intro}>
+              Patirtis, kruopštumas ir individualus požiūris — vertybės, kuriomis
+              mūsų specialistai vadovaujasi kiekvieną dieną.
+            </p>
+          )}
         </div>
 
-        <div className={styles.grid}>
+        <div className={`${styles.grid} ${single ? styles.single : ''}`}>
           {practitioners.map((p, i) => (
             <article key={p.id} className={`${styles.card} reveal reveal-delay-${(i % 3) + 1}`}>
               {p.photo?.url ? (

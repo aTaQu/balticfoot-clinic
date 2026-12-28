@@ -1,4 +1,5 @@
 import type { CollectionConfig } from 'payload'
+import { adminOnly, adminOnlyField, adminOrSelf } from '../lib/access'
 
 export const Users: CollectionConfig = {
   slug: 'users',
@@ -9,6 +10,14 @@ export const Users: CollectionConfig = {
   },
   admin: {
     useAsTitle: 'name',
+  },
+  // Everyone keeps their own name, email and password; accounts are the admin's.
+  access: {
+    read: adminOrSelf,
+    create: adminOnly,
+    update: adminOrSelf,
+    delete: adminOnly,
+    unlock: adminOnly,
   },
   fields: [
     {
@@ -23,6 +32,7 @@ export const Users: CollectionConfig = {
       required: true,
       defaultValue: 'staff',
       label: 'Rolė',
+      access: { create: adminOnlyField, update: adminOnlyField },
       options: [
         { label: 'Administratorius', value: 'admin' },
         { label: 'Personalas', value: 'staff' },

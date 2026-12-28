@@ -64,6 +64,13 @@ a.contactDetailItem:hover { opacity: 0.75; }
   line-height: 1.5;
 }
 
+.contactDetailNote {
+  margin-top: 0.25rem;
+  font-size: 0.82rem;
+  color: var(--stone);
+  line-height: 1.5;
+}
+
 .contactMapLink {
   display: inline-flex;
   align-items: center;

@@ -114,6 +114,30 @@
   background: var(--sage);
 }
 
+/* Team of one: photo beside the bio instead of one stretched card */
+.single {
+  grid-template-columns: 1fr;
+}
+.single .card {
+  display: grid;
+  grid-template-columns: minmax(240px, 380px) 1fr;
+  gap: 3.5rem;
+  align-items: start;
+}
+.single .photoFrame {
+  margin-bottom: 0;
+}
+@media (max-width: 760px) {
+  .single .card {
+    grid-template-columns: 1fr;
+    gap: 0;
+  }
+  .single .photoFrame {
+    max-width: 420px;
+    margin-bottom: 1.75rem;
+  }
+}
+
 @media (max-width: 640px) {
   .team {
     padding: 5rem 0;

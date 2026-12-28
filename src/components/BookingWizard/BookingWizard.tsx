@@ -1,8 +1,22 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { clinicNow } from '@/lib/clinicTime'
 import { formatDate, LT_MONTHS } from '@/lib/constants'
 import { formatDuration } from '@/lib/format'
+import {
+  formatFormPrice,
+  formatOptionDuration,
+  formatOptionsDuration,
+  formatPriceLabel,
+} from '@/lib/servicePriceLabels'
+import {
+  CONSULTATION_SLUG,
+  DEFAULT_OPTIONS_QUESTION,
+  serviceOptions,
+  withOptionLabel,
+  type ServiceOption,
+} from '@/lib/serviceOptions'
 import type { Service } from '../../../payload-types'
 import styles from './BookingWizard.module.css'
 
@@ -39,6 +53,8 @@ const SERVICE_ICONS: Record<string, React.ReactNode> = {
 
 interface BookingState {
   service: Service | null
+  /** Chosen nail count or size, for a service priced by it. */
+  option: ServiceOption | null
   date: Date | null
   time: string | null
   name: string
@@ -50,6 +66,7 @@ interface BookingState {
 
 const INITIAL_STATE: BookingState = {
   service: null,
+  option: null,
   date: null,
   time: null,
   name: '',
@@ -65,10 +82,10 @@ type CalDay =
   | { type: 'empty'; key: string }
   | { type: 'day'; key: string; d: number; date: Date; disabled: boolean; isAvailable: boolean; isToday: boolean; isSelected: boolean }
 
+/** The clinic's today (Europe/Vilnius), not the visitor's, as a local midnight. */
 function getTodayDate(): Date {
-  const d = new Date()
-  d.setHours(0, 0, 0, 0)
-  return d
+  const [y, m, d] = clinicNow().date.split('-').map(Number)
+  return new Date(y, m - 1, d)
 }
 
 function toISODate(d: Date): string {
@@ -86,11 +103,19 @@ interface BookingWizardProps {
   // availability lookups and the booking submission. Omitted/null under
   // Šiauliai, where every fetch and the POST are byte-for-byte unchanged.
   practitionerId?: string | number | null
+  /** Clinic line in the confirmation summary. Defaults to the Šiauliai text;
+   *  clinics with their own brand (profile `site.wordmark`) pass theirs. */
+  clinicLabel?: string
 }
 
-export default function BookingWizard({ services, preselectedSlug, phone, practitionerId = null }: BookingWizardProps) {
+export default function BookingWizard({ services, preselectedSlug, phone, practitionerId = null, clinicLabel = 'Baltic Foot — Podologijos kabinetai' }: BookingWizardProps) {
   const [step, setStep] = useState(1)
   const [state, setState] = useState<BookingState>(INITIAL_STATE)
+  // Step 1 has two views: the service list, and for a service priced by nail
+  // count or size, the question which one it is.
+  const [askingOption, setAskingOption] = useState(false)
+  // "Nežinau" moved the patient to the consultation; step 2 says so.
+  const [viaUnknown, setViaUnknown] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -98,23 +123,32 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
   const [gdprError, setGdprError] = useState(false)
   const [slots, setSlots] = useState<{ time: string; available: boolean }[]>([])
   const [slotsLoading, setSlotsLoading] = useState(false)
+  // Bumped to refetch the day's slots when the server refuses the chosen one.
+  const [slotsRefresh, setSlotsRefresh] = useState(0)
   const [availableDates, setAvailableDates] = useState<Set<string>>(new Set())
   const [datesLoading, setDatesLoading] = useState(false)
 
   const todayDate = useRef<Date>(getTodayDate()).current
-  const [calYear, setCalYear] = useState(() => new Date().getFullYear())
-  const [calMonth, setCalMonth] = useState(() => new Date().getMonth())
+  const [calYear, setCalYear] = useState(() => todayDate.getFullYear())
+  const [calMonth, setCalMonth] = useState(() => todayDate.getMonth())
   const wizardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (preselectedSlug) {
       const svc = services.find((s) => s.slug === preselectedSlug)
-      if (svc) setState((prev) => ({ ...prev, service: svc }))
+      if (svc) {
+        setState((prev) => ({ ...prev, service: svc, option: null }))
+        setAskingOption(serviceOptions(svc).length > 0)
+      }
     }
   }, [preselectedSlug, services])
 
+  // Times depend on the option, so nothing is looked up until it is chosen.
+  const optionMissing = serviceOptions(state.service).length > 0 && !state.option
+  const optionParam = state.option ? `&option=${encodeURIComponent(state.option.label)}` : ''
+
   useEffect(() => {
-    if (!state.date || !state.service) {
+    if (!state.date || !state.service || optionMissing) {
       setSlots([])
       return
     }
@@ -124,19 +158,19 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
       practitionerId != null ? `&practitioner=${encodeURIComponent(String(practitionerId))}` : ''
     setSlotsLoading(true)
     setState((prev) => ({ ...prev, time: null }))
-    fetch(`/api/availability?date=${dateStr}&service=${slug}${practitionerParam}`)
+    fetch(`/api/availability?date=${dateStr}&service=${slug}${practitionerParam}${optionParam}`)
       .then((r) => r.json())
       .then((data: { slots?: { time: string; available: boolean }[] }) => {
         setSlots(data.slots ?? [])
       })
       .catch(() => setSlots([]))
       .finally(() => setSlotsLoading(false))
-  }, [state.date, state.service, practitionerId])
+  }, [state.date, state.service, optionMissing, optionParam, practitionerId, slotsRefresh])
 
   // Default-closed: fetch which upcoming dates actually have a free slot for the
   // chosen service, then jump the calendar to (and preselect) the next open day.
   useEffect(() => {
-    if (!state.service) {
+    if (!state.service || optionMissing) {
       setAvailableDates(new Set())
       return
     }
@@ -146,7 +180,7 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
     const practitionerParam =
       practitionerId != null ? `&practitioner=${encodeURIComponent(String(practitionerId))}` : ''
     setDatesLoading(true)
-    fetch(`/api/availability/dates?service=${slug}&from=${from}&days=120${practitionerParam}`, { signal: controller.signal })
+    fetch(`/api/availability/dates?service=${slug}&from=${from}&days=120${practitionerParam}${optionParam}`, { signal: controller.signal })
       .then((r) => r.json())
       .then((data: { dates?: string[] }) => {
         const list = data.dates ?? []
@@ -169,7 +203,7 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
         if (!controller.signal.aborted) setDatesLoading(false)
       })
     return () => controller.abort()
-  }, [state.service, todayDate, practitionerId])
+  }, [state.service, optionMissing, optionParam, todayDate, practitionerId])
 
   const shake = useCallback(() => {
     const el = wizardRef.current
@@ -181,7 +215,7 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
   }, [])
 
   const validate = useCallback(() => {
-    if (step === 1 && !state.service) { shake(); return false }
+    if (step === 1 && (!state.service || (askingOption && !state.option))) { shake(); return false }
     if (step === 2 && (!state.date || !state.time)) { shake(); return false }
     if (step === 3) {
       const newErrors = new Set<string>()
@@ -194,10 +228,40 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
       }
     }
     return true
-  }, [step, state, shake])
+  }, [step, state, askingOption, shake])
+
+  const scrollToWizard = () =>
+    wizardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+
+  const pickService = (svc: Service) => {
+    const ask = serviceOptions(svc).length > 0
+    setState((s) => ({ ...s, service: svc, option: s.service?.id === svc.id ? s.option : null }))
+    setAskingOption(ask)
+    setViaUnknown(false)
+    if (!ask) setStep(2)
+    scrollToWizard()
+  }
+
+  const pickOption = (option: ServiceOption) => {
+    setState((s) => ({ ...s, option }))
+    setStep(2)
+    scrollToWizard()
+  }
+
+  const consultation = services.find((s) => s.slug === CONSULTATION_SLUG)
+  const pickUnknown = () => {
+    if (!consultation) return
+    pickService(consultation)
+    setViaUnknown(true)
+  }
 
   const handleNext = () => {
     if (!validate()) return
+    // "Tęsti" on the list with a service that still needs its question.
+    if (step === 1 && !askingOption && serviceOptions(state.service).length > 0) {
+      setAskingOption(true)
+      return
+    }
     if (step === 4) {
       if (!state.gdprConsent) {
         setGdprError(true)
@@ -212,7 +276,10 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
   }
 
   const handleBack = () => {
-    if (step <= 1) return
+    if (step <= 1) {
+      setAskingOption(false)
+      return
+    }
     setStep((s) => s - 1)
   }
 
@@ -221,11 +288,12 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
     setSubmitting(true)
     setSubmitError(null)
     try {
-      const res = await fetch('/api/bookings', {
+      const res = await fetch('/api/booking-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           serviceSlug: state.service.slug,
+          ...(state.option ? { serviceOption: state.option.label } : {}),
           date: toISODate(state.date),
           timeSlot: state.time,
           patientName: state.name,
@@ -236,6 +304,13 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
           ...(practitionerId != null ? { practitioner: practitionerId } : {}),
         }),
       })
+      if (res.status === 409) {
+        // Someone took the slot, or it started while the form was being filled in.
+        setSubmitError('Šis laikas nebegalimas. Pasirinkite kitą laiką.')
+        setSlotsRefresh((n) => n + 1)
+        setStep(2)
+        return
+      }
       if (!res.ok) {
         const err = await res.json() as { error?: string }
         setSubmitError(err.error ?? 'Įvyko klaida. Bandykite dar kartą.')
@@ -258,7 +333,10 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
     setCalMonth((m) => { if (m === 11) { setCalYear((y) => y + 1); return 0 } return m + 1 })
   }
   const pickDate = (date: Date) => setState((s) => ({ ...s, date }))
-  const pickTime = (slot: string) => setState((s) => ({ ...s, time: slot }))
+  const pickTime = (slot: string) => {
+    setSubmitError(null)
+    setState((s) => ({ ...s, time: slot }))
+  }
 
   const firstDow = new Date(calYear, calMonth, 1).getDay()
   const offset = (firstDow + 6) % 7
@@ -269,7 +347,7 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
     const date = new Date(calYear, calMonth, d)
     date.setHours(0, 0, 0, 0)
     const dateStr = toISODate(date)
-    const isPast = date <= todayDate
+    const isPast = date < todayDate
     const isAvailable = availableDates.has(dateStr)
     const isToday = date.getTime() === todayDate.getTime()
     const isSelected =
@@ -336,14 +414,45 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                 <h3>Vizitas rezervuotas!</h3>
                 <p>Gavome jūsų užklausą. Susisieksime per 24 val. ir patvirtinsime vizito laiką.</p>
                 <div className={styles.wizardSuccessDetail}>
-                  <strong>{state.service?.name}</strong><br />
+                  <strong>{withOptionLabel(state.service?.name ?? '', state.option?.label)}</strong><br />
                   {state.date && formatDate(state.date)}, {state.time}<br />
                   {state.name} · {state.phone}
                 </div>
               </div>
             ) : (
               <>
-                {step === 1 && (
+                {step === 1 && askingOption && state.service && (
+                  <div className={styles.wizardPanel} role="group" aria-labelledby="step1-option-title">
+                    <div className={styles.wizardPanelTitle} id="step1-option-title">
+                      {state.service.optionsQuestion || DEFAULT_OPTIONS_QUESTION}
+                    </div>
+                    <div className={styles.wizardPanelSub}>{state.service.name}</div>
+                    <div className={styles.optionList}>
+                      {serviceOptions(state.service).map((o) => (
+                        <button
+                          key={o.label}
+                          type="button"
+                          className={`${styles.optionBtn} ${state.option?.label === o.label ? styles.selected : ''}`}
+                          aria-pressed={state.option?.label === o.label}
+                          onClick={() => pickOption(o)}
+                        >
+                          <span className={styles.optionLabel}>{o.label}</span>
+                          <span className={styles.optionTime}>{formatOptionDuration(o)}</span>
+                          <span className={styles.optionPrice}>{formatFormPrice(o)}</span>
+                        </button>
+                      ))}
+                      {consultation && (
+                        <button type="button" className={styles.optionBtn} onClick={pickUnknown}>
+                          <span className={styles.optionLabel}>Nežinau</span>
+                          <span className={styles.optionTime}>{consultation.name}</span>
+                          <span className={styles.optionPrice}>{formatPriceLabel(consultation).amount}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {step === 1 && !askingOption && (
                   <div className={styles.wizardPanel} role="group" aria-labelledby="step1-title">
                     <div className={styles.wizardPanelTitle} id="step1-title">Pasirinkite paslaugą</div>
                     <div className={styles.wizardPanelSub}>Kurią procedūrą norėtumėte rezervuoti?</div>
@@ -357,17 +466,11 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                             role="radio"
                             aria-checked={isSelected}
                             tabIndex={0}
-                            onClick={() => {
-                              setState((s) => ({ ...s, service: svc }))
-                              setStep(2)
-                              wizardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-                            }}
+                            onClick={() => pickService(svc)}
                             onKeyDown={(e) => {
                               if (e.key === 'Enter' || e.key === ' ') {
                                 e.preventDefault()
-                                setState((s) => ({ ...s, service: svc }))
-                                setStep(2)
-                                wizardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+                                pickService(svc)
                               }
                             }}
                           >
@@ -378,8 +481,12 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                               <div className={styles.svcOptionName}>{svc.name}</div>
                             </div>
                             <div className={styles.svcOptionMeta}>
-                              <span>{formatDuration(svc.duration)}</span>
-                              <span>{svc.price} €</span>
+                              <span>
+                                {serviceOptions(svc).length > 0
+                                  ? `${formatOptionsDuration(serviceOptions(svc))}.`
+                                  : formatDuration(svc.duration)}
+                              </span>
+                              <span>{formatPriceLabel(svc).amount}</span>
                             </div>
                           </div>
                         )
@@ -392,6 +499,12 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                   <div className={styles.wizardPanel} role="group" aria-labelledby="step2-title">
                     <div className={styles.wizardPanelTitle} id="step2-title">Pasirinkite datą ir laiką</div>
                     <div className={styles.wizardPanelSub}>Laisvi laikai rodomi pasirinkus datą.</div>
+                    {viaUnknown && (
+                      <p className={styles.unknownNote} role="status">
+                        Parinkome paslaugą „{state.service?.name}“: per ją specialistė įvertins, kiek nagų reikia
+                        tvarkyti.
+                      </p>
+                    )}
                     <div className={styles.dtGrid}>
                       <div>
                         <div className={styles.cal} aria-label="Datų kalendorius">
@@ -462,6 +575,11 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                       )}
                       <div className={styles.timeSection}>
                         <div className={styles.timeSectionLabel}>Laisvi laikai</div>
+                        {submitError && (
+                          <p role="alert" style={{ color: 'var(--terra)', marginBottom: '0.75rem', fontSize: '0.875rem' }}>
+                            {submitError}
+                          </p>
+                        )}
                         {!state.date ? (
                           <p className={styles.timePlaceholder}>Pirmiausia pasirinkite datą.</p>
                         ) : slotsLoading ? (
@@ -552,12 +670,13 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                         </svg>
                         <div>
                           <h4>Vizito informacija</h4>
-                          <p>Baltic Foot — Podologijos kabinetai</p>
+                          <p>{clinicLabel}</p>
                         </div>
                       </div>
                       <div className={styles.confirmRows}>
                         {([
-                          ['Paslauga', state.service?.name],
+                          ['Paslauga', withOptionLabel(state.service?.name ?? '', state.option?.label)],
+                          ...(state.option ? [['Preliminari kaina', formatFormPrice(state.option)]] : []),
                           ['Data', state.date ? formatDate(state.date) : '—'],
                           ['Laikas', state.time],
                           ['Vardas', state.name],
@@ -610,7 +729,7 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
               <button
                 className={styles.wizBackBtn}
                 onClick={handleBack}
-                style={{ visibility: step === 1 ? 'hidden' : 'visible' }}
+                style={{ visibility: step === 1 && !askingOption ? 'hidden' : 'visible' }}
                 aria-label="Grįžti atgal"
               >
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">

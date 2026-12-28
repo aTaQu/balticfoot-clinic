@@ -1,5 +1,6 @@
 import type { CollectionConfig } from 'payload'
 import { parseTimeToMinutes } from '../lib/time'
+import { adminOnly, loggedIn } from '../lib/access'
 import { resolveProfile } from '../lib/profile'
 
 // Per-clinic profile, resolved once at module load (map #14 / ticket #15).
@@ -19,6 +20,12 @@ export const AvailabilityWindows: CollectionConfig = {
   admin: {
     useAsTitle: 'date',
     defaultColumns: ['date', 'startTime', 'endTime', 'note', 'createdBy'],
+  },
+  access: {
+    read: loggedIn,
+    create: adminOnly,
+    update: adminOnly,
+    delete: adminOnly,
   },
   fields: [
     {

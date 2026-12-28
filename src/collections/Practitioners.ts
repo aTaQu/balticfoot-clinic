@@ -1,5 +1,6 @@
 import { APIError, type CollectionConfig } from 'payload'
 import { resolveProfile } from '../lib/profile'
+import { adminOnly, adminOnlyField } from '../lib/access'
 
 /** Shown when deleting a Specialistas who has reviews (#39): deactivate instead. */
 export const PRACTITIONER_HAS_REVIEWS_MESSAGE =
@@ -39,6 +40,10 @@ export const Practitioners: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'title', 'order', 'active'],
+  },
+  access: {
+    create: adminOnly,
+    delete: adminOnly,
   },
   hooks: {
     beforeDelete: [
@@ -141,6 +146,8 @@ export const Practitioners: CollectionConfig = {
       type: 'relationship',
       relationTo: 'users',
       label: 'Naudotojo paskyra',
+      // Decides who may moderate reviews about this Specialistas (#40).
+      access: { create: adminOnlyField, update: adminOnlyField },
       admin: {
         description: 'Neprivaloma. Susieja specialistą su prisijungimo paskyra.',
       },

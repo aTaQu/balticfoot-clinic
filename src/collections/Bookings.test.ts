@@ -108,6 +108,19 @@ describe('manual staff booking — source / status / consent', () => {
   })
 })
 
+describe('manual staff booking — times already passed', () => {
+  it('is accepted: only online booking is limited to upcoming times', async () => {
+    const booking = await createStaffBooking({ date: '2020-01-06', timeSlot: '08:00' })
+    try {
+      const found = await payload.findByID({ collection: 'bookings', id: booking.id })
+      expect(found.date).toContain('2020-01-06')
+      expect(found.status).toBe('confirmed')
+    } finally {
+      await payload.delete({ collection: 'bookings', id: booking.id })
+    }
+  })
+})
+
 describe('manual staff booking — occupancy', () => {
   it('a staff booking still blocks the slot for online availability', async () => {
     // Open a window so the slot would otherwise be bookable online.
