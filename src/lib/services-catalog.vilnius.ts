@@ -1,119 +1,151 @@
-// Vilnius (PODOTORIUM) starting price list — the client's content doc of
-// 2026-12-08, table "Paslaugos ir kainos", in the doc's order.
+// Vilnius (PODOTORIUM) price list: the client's final list of 2026-12-29, in
+// her order and with her section headings.
 //
-// SEED DATA ONLY. The admin (`services` collection) is the source of truth:
-// the homepage "Paslaugos ir kainos" table and the booking wizard both read
-// the database. The Vilnius seed creates a service from this list only when
-// its slug is missing, and never overwrites an existing row, so prices edited
-// in /admin survive every deploy. Editing a price here changes nothing on a
-// live DB.
+// SEED DATA ONLY. The admin (`services` collection) is the source of truth: the
+// homepage table and the booking form both read the database. The Vilnius seed
+// writes this list once (see `applyPriceList`) and never touches a service again,
+// so prices edited in /admin survive every deploy. Editing a price here changes
+// nothing on a live DB.
 //
 // Vilnius has ONE price per service. Šiauliai's per-specialist model
 // (`services-catalog.ts`, Pas Venetą / Pas Liną) does not apply here.
 //
-// `price` is what the client set in /admin on 2026-12-21 (six changed from the
-// doc; snapshot in plans/vilnius-services-snapshot-2026-12-21.tsv), and
-// `priceFrom` / `priceNote` carry her price request of the same day
-// (plans/vilnius-client-price-request-2026-12-21.md) plus the doc's "nuo … už
-// nagą" on the rows she left unchanged. The one-time backfill in the seed writes
-// them to the live rows. `duration` is the doc's minimum where it said "nuo";
-// duration "nuo" was dropped (David, 2026-12-21).
+// Her sections 2–7 are one service each, with a price and time per option. The
+// other sections are several services under a `category` heading.
 //
-// Slugs reuse the shared demo catalog's slugs wherever it is the same service,
-// so the seed updated the live Vilnius rows in place instead of duplicating them.
+// Slugs are what bookings and shared links hang on, so existing ones stay. The
+// one she renamed keeps its row, found by `formerSlug`; the old address
+// redirects (`next.config.ts`).
 
-// `options` are the client's prices and times by nail count of 2026-12-23. The
-// upper end of each time range is what gets reserved, at her request. Not in her
-// message, worked out from it: correction systems for 2+ nails (60 € and 30–45
-// min for each nail), and "už nagą" for two big nails or thumbs, where she gave
-// a time but no price for the pair.
-
-import type { ServiceOption } from './serviceOptions'
+import { CONSULTATION_SLUG, UNKNOWN_SERVICE_SLUG, type ServiceOption } from './serviceOptions'
 
 export interface VilniusService {
   name: string
   slug: string
-  /** Minutes — the booking slot length. */
+  /** The slug this service had before 2026-12-29. */
+  formerSlug?: string
+  category?: string
+  /** Minutes reserved in the calendar. */
   duration: number
   /** EUR. */
   price: number
   /** Show "nuo 60 €". */
   priceFrom?: boolean
-  /** Printed under the price, e.g. "už nagą". */
+  /** Printed under the price. */
   priceNote?: string
+  /** Shown to the patient in the booking form ("Nežinau" only). */
+  shortDescription?: string
   icon: string
-  /** Prices by nail count or size; `price`/`duration` then mirror the first. */
+  /** Prices by nail count, size or procedure. */
   options?: ServiceOption[]
   optionsQuestion?: string
 }
 
+const MAIN = 'Konsultacijos ir pagrindinė pėdų priežiūra'
+const OTHER_NAILS = 'Kitos nagų būklės'
+const SKIN = 'Lokali probleminės pėdų odos priežiūra'
+const FOLLOW_UP = 'Papildomos ir tęstinės priežiūros procedūros'
+
+const from = (label: string, duration: number, price: number): ServiceOption => ({ label, duration, price, priceFrom: true })
+const fixed = (label: string, duration: number, price: number): ServiceOption => ({ label, duration, price })
+
+/** A service priced by option; its own price and time mirror the first one. */
+function withOptions(
+  s: Omit<VilniusService, 'price' | 'duration' | 'options'>,
+  options: ServiceOption[],
+): VilniusService {
+  return { ...s, price: options[0].price, duration: options[0].duration, options }
+}
+
 export const VILNIUS_SERVICES: VilniusService[] = [
-  { name: 'Pirminė podologo konsultacija', slug: 'konsultacija', duration: 30, price: 50, priceNote: 'įskaičiuojama į procedūros kainą, jei procedūra atliekama tą patį vizitą', icon: 'heart' },
-  { name: 'Prioritetinis vizitas esant skausmui', slug: 'skubioji-pagalba', duration: 30, price: 70, icon: 'activity' },
-  { name: 'Higieninė pėdų priežiūra', slug: 'higienine-pedu-prieziura', duration: 60, price: 65, icon: 'smiley' },
-  { name: 'Probleminių pėdų priežiūra', slug: 'medicininis-pedikiuras', duration: 120, price: 90, icon: 'heart' },
-  { name: 'Hiperkeratozės priežiūra', slug: 'hiperkeratozes-prieziura', duration: 60, price: 70, icon: 'shield' },
-  { name: 'Įtrūkusių kulnų priežiūra', slug: 'itrukusiu-kulnu-prieziura', duration: 60, price: 60, icon: 'coffee' },
-  { name: 'Grybelio pažeistos odos valdymas', slug: 'grybelio-odos-valdymas', duration: 60, price: 60, icon: 'activity' },
-  {
-    name: 'Grybelio pažeistų nagų valdymas', slug: 'nagu-grybelio-gydymas', duration: 40, price: 60, icon: 'activity',
-    options: [
-      { label: '1–2 nagai', price: 60, priceFrom: true, durationFrom: 30, duration: 40 },
-      { label: '3 ir daugiau nagų', price: 80, durationFrom: 50, duration: 60 },
+  // 1
+  { category: MAIN, name: 'Pirminė podologo konsultacija', slug: CONSULTATION_SLUG, duration: 30, price: 50, priceNote: 'įskaičiuojama į procedūros kainą, jei procedūra atliekama to paties vizito metu', icon: 'heart' },
+  { category: MAIN, name: 'Prioritetinis vizitas esant skausmui', slug: 'skubioji-pagalba', duration: 30, price: 70, icon: 'activity' },
+  { category: MAIN, name: 'Higieninė pėdų priežiūra', slug: 'higienine-pedu-prieziura', duration: 60, price: 65, icon: 'smiley' },
+  { category: MAIN, name: 'Probleminių pėdų priežiūra', slug: 'medicininis-pedikiuras', duration: 90, price: 100, priceFrom: true, icon: 'heart' },
+  { category: MAIN, name: 'Itin sudėtinga probleminių pėdų priežiūra', slug: 'itin-sudetinga-probleminiu-pedu-prieziura', duration: 120, price: 130, priceFrom: true, icon: 'heart' },
+  // 2
+  withOptions(
+    { name: 'Įaugusių nagų tvarkymas (onichokriptozė)', slug: 'iaugusio-nago-tvarkymas', formerSlug: 'iaugusio-nago-gydymas', icon: 'shield' },
+    [from('1 nagas', 45, 60), from('2 nagai', 60, 90), from('3 ir daugiau nagų', 90, 120)],
+  ),
+  // 3
+  withOptions(
+    { name: 'Traumuotų nagų tvarkymas', slug: 'traumuoto-nago-korekcija', icon: 'shield' },
+    [from('1 nagas', 45, 60), from('2 nagai', 60, 90), from('3 ir daugiau nagų', 90, 120)],
+  ),
+  // 4
+  withOptions(
+    { name: 'Korekcinės nagų sistemos (ortoniksija)', slug: 'korekcines-nagu-sistemos', optionsQuestion: 'Ką reikia atlikti?', icon: 'shield' },
+    [
+      from('Tvirtinimas, 1 nagas', 40, 60),
+      from('Tvirtinimas, 2 nagai', 60, 110),
+      from('Tvirtinimas, 3 nagai', 90, 160),
+      from('Tvirtinimas, 4 nagai', 120, 210),
+      from('Individualios sąsagos gamyba ir tvirtinimas, 1 nagas', 60, 100),
+      fixed('Aktyvavimas', 30, 40),
+      fixed('Nuėmimas ir nago priežiūra', 20, 30),
     ],
-  },
-  {
-    name: 'Sustorėjusių nagų valdymas', slug: 'sustorejusiu-nagu-valdymas', duration: 30, price: 50, icon: 'shield',
-    optionsQuestion: 'Kokius nagus reikia tvarkyti?',
-    options: [
-      { label: 'Mažas nagas', price: 50, duration: 30 },
-      { label: 'Didelis nagas', price: 100, duration: 30 },
-      { label: '2 dideli nagai', price: 100, priceNote: 'už nagą', duration: 60 },
+  ),
+  // 5
+  withOptions(
+    { name: 'Nagų protezavimas', slug: 'nagu-protezavimas', optionsQuestion: 'Kokius nagus reikia protezuoti?', icon: 'smiley' },
+    [
+      fixed('Didžiojo piršto nagas', 40, 60),
+      fixed('2 didžiųjų pirštų nagai', 60, 110),
+      fixed('Mažasis nagas', 25, 40),
+      fixed('2 mažieji nagai', 40, 70),
+      fixed('3 mažieji nagai', 50, 90),
+      fixed('4 mažieji nagai', 60, 110),
     ],
-  },
-  { name: 'Kitos nagų būklės', slug: 'kitos-nagu-bukles', duration: 60, price: 60, icon: 'activity' },
-  { name: 'Kitos odos būklės', slug: 'kitos-odos-bukles', duration: 60, price: 60, icon: 'activity' },
-  { name: 'Hiperhidrozės valdymas', slug: 'hiperhidrozes-valdymas', duration: 60, price: 60, icon: 'activity' },
-  { name: 'Nuospaudų šalinimas', slug: 'nuospaudu-salinimas', duration: 30, price: 50, icon: 'coffee' },
-  { name: 'Karpų priežiūra', slug: 'karpu-prieziura', duration: 60, price: 50, icon: 'shield' },
-  { name: 'Tvarstymas ir tamponavimas', slug: 'tvarstymas-tamponavimas', duration: 30, price: 25, icon: 'heart' },
-  { name: 'Tvarstymas ir iškrovos kompensacijos', slug: 'tvarstymas-iskrovos-kompensacijos', duration: 30, price: 25, icon: 'heart' },
-  {
-    name: 'Įaugusio nago korekcija', slug: 'iaugusio-nago-gydymas', duration: 40, price: 60, icon: 'shield',
-    options: [
-      { label: '1 nagas', price: 60, priceFrom: true, durationFrom: 15, duration: 40 },
-      { label: '2 nagai', price: 100, durationFrom: 30, duration: 50 },
-      { label: '3–4 nagai', price: 120, priceTo: 140, durationFrom: 60, duration: 80 },
+  ),
+  // 6
+  withOptions(
+    { name: 'Sustorėjusių nagų tvarkymas (onichogrifozė)', slug: 'sustorejusiu-nagu-valdymas', optionsQuestion: 'Kokius nagus reikia tvarkyti?', icon: 'shield' },
+    [
+      fixed('1 didžiojo piršto nagas', 30, 50),
+      fixed('2 didžiųjų pirštų nagai', 45, 80),
+      fixed('1 mažasis nagas', 20, 30),
+      fixed('2 mažieji nagai', 30, 50),
+      fixed('3 mažieji nagai', 40, 65),
+      fixed('4 mažieji nagai', 50, 80),
+      from('Kelių sustorėjusių nagų kompleksinė priežiūra (didelė arba mišri apimtis)', 90, 100),
     ],
-  },
-  {
-    name: 'Traumuoto nago korekcija', slug: 'traumuoto-nago-korekcija', duration: 45, price: 60, icon: 'shield',
-    options: [
-      { label: '1 nagas', price: 60, priceFrom: true, durationFrom: 40, duration: 45 },
-      { label: '2 nagai', price: 100, duration: 60 },
-      { label: '3 ir daugiau nagų', price: 120, priceTo: 150, duration: 90 },
+  ),
+  // 7
+  withOptions(
+    { name: 'Grybelio pažeistų nagų priežiūra', slug: 'nagu-grybelio-gydymas', icon: 'activity' },
+    [
+      from('1–2 nagai', 40, 60),
+      from('3 ir daugiau nagų', 60, 80),
+      from('Didelės apimties abiejų pėdų nagų priežiūra', 90, 110),
     ],
-  },
+  ),
+  // 8
+  { category: OTHER_NAILS, name: 'Kitų nagų būklių priežiūra', slug: 'kitos-nagu-bukles', duration: 45, price: 60, priceFrom: true, icon: 'activity' },
+  // 9
+  { category: SKIN, name: 'Hiperkeratozės (suragėjusios odos) priežiūra', slug: 'hiperkeratozes-prieziura', duration: 60, price: 70, priceFrom: true, icon: 'shield' },
+  { category: SKIN, name: 'Nuospaudų šalinimas', slug: 'nuospaudu-salinimas', duration: 30, price: 50, icon: 'coffee' },
+  { category: SKIN, name: 'Įtrūkusių kulnų priežiūra', slug: 'itrukusiu-kulnu-prieziura', duration: 45, price: 60, priceFrom: true, icon: 'coffee' },
+  // One service, so the old "Karpų priežiūra" link opens the choice.
+  withOptions(
+    { category: SKIN, name: 'Karpų priežiūra', slug: 'karpu-prieziura', optionsQuestion: 'Kiek karpų reikia tvarkyti?', icon: 'shield' },
+    [from('Viena karpa', 30, 50), from('Kelios karpos', 60, 70)],
+  ),
+  { category: SKIN, name: 'Grybelio pažeistos odos priežiūra', slug: 'grybelio-odos-valdymas', duration: 45, price: 60, priceFrom: true, icon: 'activity' },
+  { category: SKIN, name: 'Hiperhidrozės (padidėjusio prakaitavimo) valdymas', slug: 'hiperhidrozes-valdymas', duration: 40, price: 60, icon: 'activity' },
+  { category: SKIN, name: 'Kitų odos būklių priežiūra', slug: 'kitos-odos-bukles', duration: 45, price: 60, priceFrom: true, icon: 'activity' },
+  // 10
+  { category: FOLLOW_UP, name: 'Tvarstymas ir tamponavimas', slug: 'tvarstymas-tamponavimas', duration: 20, price: 25, icon: 'heart' },
+  { category: FOLLOW_UP, name: 'Tvarstymas ir individualių iškrovos kompensacijų pritaikymas', slug: 'tvarstymas-iskrovos-kompensacijos', duration: 30, price: 40, priceFrom: true, icon: 'heart' },
+  // Booking form only.
   {
-    name: 'Korekcinės nagų sistemos', slug: 'korekcines-nagu-sistemos', duration: 45, price: 60, icon: 'shield',
-    options: [
-      { label: '1 nagas', price: 60, durationFrom: 30, duration: 45 },
-      { label: '2 nagai', price: 120, durationFrom: 60, duration: 90 },
-      { label: '3 nagai', price: 180, durationFrom: 90, duration: 135 },
-      { label: '4 ir daugiau nagų', price: 240, priceFrom: true, durationFrom: 120, duration: 180 },
-    ],
-  },
-  {
-    name: 'Nago protezavimas', slug: 'nagu-protezavimas', duration: 15, price: 40, icon: 'smiley',
-    optionsQuestion: 'Kokius nagus reikia protezuoti?',
-    options: [
-      { label: 'Mažas nagas', price: 40, duration: 15 },
-      { label: 'Nykštys', price: 70, duration: 30 },
-      { label: '2 nykščiai', price: 70, priceNote: 'už nagą', durationFrom: 45, duration: 60 },
-    ],
+    name: 'Nežinau, kokios procedūros man reikia',
+    slug: UNKNOWN_SERVICE_SLUG,
+    duration: 60,
+    price: 50,
+    shortDescription:
+      'Jeigu nežinote, kokia procedūra Jums reikalinga, specialistas įvertins Jūsų pėdų ir nagų būklę bei rekomenduos tinkamiausią priežiūrą. Esant galimybei, procedūra atliekama to paties vizito metu. Tokiu atveju konsultacijos kaina įskaičiuojama į procedūros kainą.',
+    icon: 'heart',
   },
 ]
-
-/** Demo-catalog services Vilnius does not offer. The seed deactivated them once
- *  on the live Vilnius DB; reactivating one in /admin sticks. */
-export const VILNIUS_RETIRED_SLUGS = ['higieninis-manikiuras', 'probleminiu-ranku-procedura']

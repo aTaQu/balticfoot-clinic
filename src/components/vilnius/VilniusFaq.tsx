@@ -12,7 +12,7 @@ const FAQ = [
   },
   {
     q: 'Kiek trunka vizitas?',
-    a: 'Nuo 30 min iki 2 h, priklausomai nuo paslaugos. Trukmė nurodyta kainų lentelėje.',
+    a: 'Nuo 20 min iki 2 h, priklausomai nuo paslaugos. Trukmė nurodyta kainų lentelėje.',
   },
   {
     q: 'Ką daryti, jei skauda dabar?',

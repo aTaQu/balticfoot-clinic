@@ -94,6 +94,7 @@ export default async function VilniusHomepage({
           phone={settings.phone}
           practitionerId={selected?.id ?? null}
           clinicLabel={bookingClinicLabel(resolveProfile().site)}
+          askNotes={false}
         />
         <VilniusFaq />
         <Contact

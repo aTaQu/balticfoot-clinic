@@ -211,6 +211,16 @@ export const Services: CollectionConfig = {
       },
     },
     {
+      name: 'category',
+      type: 'text',
+      label: 'Skiltis kainoraštyje',
+      admin: {
+        hidden: hiddenOffVilnius,
+        description:
+          'Neprivaloma. Iš eilės einančios paslaugos su ta pačia skiltimi rodomos po bendra antrašte.',
+      },
+    },
+    {
       name: 'order',
       type: 'number',
       label: 'Eilės tvarka',

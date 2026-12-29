@@ -14,6 +14,7 @@ import {
   CONSULTATION_SLUG,
   DEFAULT_OPTIONS_QUESTION,
   serviceOptions,
+  UNKNOWN_SERVICE_SLUG,
   withOptionLabel,
   type ServiceOption,
 } from '@/lib/serviceOptions'
@@ -106,16 +107,17 @@ interface BookingWizardProps {
   /** Clinic line in the confirmation summary. Defaults to the Šiauliai text;
    *  clinics with their own brand (profile `site.wordmark`) pass theirs. */
   clinicLabel?: string
+  /** The free-text "Pastabos" field. Off on Vilnius: what patients write there
+   *  about their feet is health data, which the clinic doesn't want to collect. */
+  askNotes?: boolean
 }
 
-export default function BookingWizard({ services, preselectedSlug, phone, practitionerId = null, clinicLabel = 'Baltic Foot — Podologijos kabinetai' }: BookingWizardProps) {
+export default function BookingWizard({ services, preselectedSlug, phone, practitionerId = null, clinicLabel = 'Baltic Foot — Podologijos kabinetai', askNotes = true }: BookingWizardProps) {
   const [step, setStep] = useState(1)
   const [state, setState] = useState<BookingState>(INITIAL_STATE)
   // Step 1 has two views: the service list, and for a service priced by nail
   // count or size, the question which one it is.
   const [askingOption, setAskingOption] = useState(false)
-  // "Nežinau" moved the patient to the consultation; step 2 says so.
-  const [viaUnknown, setViaUnknown] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState<string | null>(null)
@@ -237,7 +239,6 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
     const ask = serviceOptions(svc).length > 0
     setState((s) => ({ ...s, service: svc, option: s.service?.id === svc.id ? s.option : null }))
     setAskingOption(ask)
-    setViaUnknown(false)
     if (!ask) setStep(2)
     scrollToWizard()
   }
@@ -248,12 +249,22 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
     scrollToWizard()
   }
 
+  const unknown = services.find((s) => s.slug === UNKNOWN_SERVICE_SLUG)
   const consultation = services.find((s) => s.slug === CONSULTATION_SLUG)
-  const pickUnknown = () => {
-    if (!consultation) return
-    pickService(consultation)
-    setViaUnknown(true)
-  }
+  const listed = services.filter((s) => s !== unknown)
+  const unknownButton = unknown && (
+    <button
+      type="button"
+      className={`${styles.optionBtn} ${state.service?.id === unknown.id ? styles.selected : ''}`}
+      onClick={() => pickService(unknown)}
+    >
+      <span className={styles.optionLabel}>{unknown.name}</span>
+      <span className={styles.optionTime}>
+        {consultation ? `Konsultacija ${consultation.duration} min, rezervuojama ${unknown.duration} min` : `${unknown.duration} min`}
+      </span>
+      <span className={styles.optionPrice}>{formatPriceLabel(unknown).amount}</span>
+    </button>
+  )
 
   const handleNext = () => {
     if (!validate()) return
@@ -441,13 +452,7 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                           <span className={styles.optionPrice}>{formatFormPrice(o)}</span>
                         </button>
                       ))}
-                      {consultation && (
-                        <button type="button" className={styles.optionBtn} onClick={pickUnknown}>
-                          <span className={styles.optionLabel}>Nežinau</span>
-                          <span className={styles.optionTime}>{consultation.name}</span>
-                          <span className={styles.optionPrice}>{formatPriceLabel(consultation).amount}</span>
-                        </button>
-                      )}
+                      {unknownButton}
                     </div>
                   </div>
                 )}
@@ -456,8 +461,9 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                   <div className={styles.wizardPanel} role="group" aria-labelledby="step1-title">
                     <div className={styles.wizardPanelTitle} id="step1-title">Pasirinkite paslaugą</div>
                     <div className={styles.wizardPanelSub}>Kurią procedūrą norėtumėte rezervuoti?</div>
+                    {unknownButton && <div className={styles.unknownChoice}>{unknownButton}</div>}
                     <div className={styles.svcGrid} role="radiogroup" aria-label="Paslaugų pasirinkimas">
-                      {services.map((svc) => {
+                      {listed.map((svc) => {
                         const isSelected = state.service?.id === svc.id
                         return (
                           <div
@@ -499,11 +505,8 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                   <div className={styles.wizardPanel} role="group" aria-labelledby="step2-title">
                     <div className={styles.wizardPanelTitle} id="step2-title">Pasirinkite datą ir laiką</div>
                     <div className={styles.wizardPanelSub}>Laisvi laikai rodomi pasirinkus datą.</div>
-                    {viaUnknown && (
-                      <p className={styles.unknownNote} role="status">
-                        Parinkome paslaugą „{state.service?.name}“: per ją specialistė įvertins, kiek nagų reikia
-                        tvarkyti.
-                      </p>
+                    {unknown?.shortDescription && state.service?.id === unknown.id && (
+                      <p className={styles.unknownNote}>{unknown.shortDescription}</p>
                     )}
                     <div className={styles.dtGrid}>
                       <div>
@@ -649,10 +652,10 @@ export default function BookingWizard({ services, preselectedSlug, phone, practi
                         <input type="email" id="wiz-email" placeholder="jusu@pastas.lt" autoComplete="email" value={state.email} onChange={(e) => setState((s) => ({ ...s, email: e.target.value }))} className={errors.has('contact') ? styles.inputError : ''} />
                       </div>
                     </div>
-                    <div className={styles.wizFormGroup}>
+                    {askNotes && <div className={styles.wizFormGroup}>
                       <label htmlFor="wiz-notes">Pastabos <span className={styles.optional}>(neprivaloma)</span></label>
                       <textarea id="wiz-notes" placeholder="Aprašykite savo situaciją arba užduokite klausimą specialistei..." value={state.notes} onChange={(e) => setState((s) => ({ ...s, notes: e.target.value }))} />
-                    </div>
+                    </div>}
                   </div>
                 )}
 

@@ -255,6 +255,9 @@
   color: var(--terra);
   white-space: nowrap;
 }
+.unknownChoice {
+  margin-bottom: 1.25rem;
+}
 .unknownNote {
   margin-bottom: 1.25rem;
   padding: 0.75rem 1rem;
