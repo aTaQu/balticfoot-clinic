@@ -23,6 +23,15 @@ const profile = resolveProfile()
 // clinics keep one schema (as on `Services`).
 const hiddenOffVilnius = profile.key !== 'vilnius'
 
+/** Minutes between two "HH:MM" times. */
+function minutesBetween(start: string, end: string): number {
+  const toMinutes = (t: string) => {
+    const [h, m] = t.split(':').map(Number)
+    return h * 60 + m
+  }
+  return toMinutes(end) - toMinutes(start)
+}
+
 /** The id of a relationship value, which may or may not be populated. */
 function relationId(value: unknown): unknown {
   return value && typeof value === 'object' ? (value as { id: unknown }).id : value
@@ -382,18 +391,28 @@ export const Bookings: CollectionConfig = {
           const service = await req.payload.findByID({ collection: 'services' as any, id: serviceId })
             // Only when the choice itself changed, so confirming or moving a
             // booking keeps the price and minutes it was made with.
-            if (
+            const choiceChanged =
               operation === 'create' ||
               String(serviceId) !== String(relationId(originalDoc?.service)) ||
               (data.serviceOption ?? null) !== (originalDoc?.serviceOption ?? null)
-            ) {
+            if (choiceChanged) {
               const option = findServiceOption(service, data.serviceOption)
               data.serviceOption = option?.label ?? null
               data.serviceOptionPrice = option ? formatFormPrice(option) : null
               data.serviceOptionDuration = option?.duration ?? null
             }
-            const duration =
-              (data.durationOverride as number | null | undefined) ??
+            // A booking keeps the length it was made with, even when the
+            // service's duration is changed later. Only a new choice or a new
+            // override works it out again.
+            const keepsLength =
+              !choiceChanged &&
+              (data.durationOverride === undefined ||
+                (data.durationOverride ?? null) === (originalDoc?.durationOverride ?? null)) &&
+              originalDoc?.timeSlot &&
+              originalDoc?.endTime
+            const duration = keepsLength
+              ? minutesBetween(originalDoc.timeSlot, originalDoc.endTime)
+              : (data.durationOverride as number | null | undefined) ??
               (data.serviceOptionDuration as number | null | undefined) ??
               (service?.duration as number | undefined)
             if (duration) {

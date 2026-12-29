@@ -75,7 +75,10 @@ export interface Config {
     'availability-windows': AvailabilityWindow;
     'audit-log': AuditLog;
     practitioners: Practitioner;
-    reviews: Review;
+    'practitioner-schedules': PractitionerSchedule;
+    'practitioner-time-off': PractitionerTimeOff;
+    clients: Client;
+    'gift-vouchers': GiftVoucher;
     'payload-kv': PayloadKv;
     'payload-locked-documents': PayloadLockedDocument;
     'payload-preferences': PayloadPreference;
@@ -91,7 +94,10 @@ export interface Config {
     'availability-windows': AvailabilityWindowsSelect<false> | AvailabilityWindowsSelect<true>;
     'audit-log': AuditLogSelect<false> | AuditLogSelect<true>;
     practitioners: PractitionersSelect<false> | PractitionersSelect<true>;
-    reviews: ReviewsSelect<false> | ReviewsSelect<true>;
+    'practitioner-schedules': PractitionerSchedulesSelect<false> | PractitionerSchedulesSelect<true>;
+    'practitioner-time-off': PractitionerTimeOffSelect<false> | PractitionerTimeOffSelect<true>;
+    clients: ClientsSelect<false> | ClientsSelect<true>;
+    'gift-vouchers': GiftVouchersSelect<false> | GiftVouchersSelect<true>;
     'payload-kv': PayloadKvSelect<false> | PayloadKvSelect<true>;
     'payload-locked-documents': PayloadLockedDocumentsSelect<false> | PayloadLockedDocumentsSelect<true>;
     'payload-preferences': PayloadPreferencesSelect<false> | PayloadPreferencesSelect<true>;
@@ -259,6 +265,10 @@ export interface Service {
    */
   optionsQuestion?: string | null;
   /**
+   * Neprivaloma. Iš eilės einančios paslaugos su ta pačia skiltimi rodomos po bendra antrašte.
+   */
+  category?: string | null;
+  /**
    * Vieta kainoraštyje: mažesnis skaičius rodomas aukščiau. Be numerio – sąrašo gale.
    */
   order?: number | null;
@@ -314,6 +324,11 @@ export interface Booking {
   serviceOption?: string | null;
   serviceOptionPrice?: string | null;
   serviceOptionDuration?: number | null;
+  /**
+   * Privaloma. Rezervacija užima šio specialisto laiką internetinėje registracijoje.
+   */
+  practitioner?: (number | null) | Practitioner;
+  client?: (number | null) | Client;
   date: string;
   /**
    * Pradžios laikas, pvz. "14:00"
@@ -349,42 +364,6 @@ export interface Booking {
   patientNotes?: string | null;
   reminderSent?: boolean | null;
   gdprConsent: boolean;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "availability-windows".
- */
-export interface AvailabilityWindow {
-  id: number;
-  date: string;
-  /**
-   * Atidaryta nuo. Formatas: 9:00, 09:00 arba 9.00.
-   */
-  startTime: string;
-  /**
-   * Atidaryta iki. Formatas: 12:00 arba 12.00.
-   */
-  endTime: string;
-  /**
-   * Neprivaloma pastaba (pvz. „tik šią savaitę").
-   */
-  note?: string | null;
-  createdBy?: (number | null) | User;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "audit-log".
- */
-export interface AuditLog {
-  id: number;
-  user: number | User;
-  action: 'confirmed' | 'rejected' | 'cancelled' | 'rescheduled' | 'slot_blocked' | 'slot_unblocked';
-  booking?: (number | null) | Booking;
-  note?: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -444,34 +423,163 @@ export interface Practitioner {
   createdAt: string;
 }
 /**
- * Atsiliepimai skelbiami iš karto. Jų turinio redaguoti ar ištrinti negalima.
- *
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "reviews".
+ * via the `definition` "clients".
  */
-export interface Review {
+export interface Client {
+  id: number;
+  name: string;
+  /**
+   * Reikalingas bent vienas kontaktas — telefonas arba el. paštas.
+   */
+  phone?: string | null;
+  email?: string | null;
+  /**
+   * Darbuotojas, pridėjęs pacientą. Tuščia — pacientas susikūrė per internetinę rezervaciją.
+   */
+  createdBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "availability-windows".
+ */
+export interface AvailabilityWindow {
+  id: number;
+  date: string;
+  practitioner?: (number | null) | Practitioner;
+  /**
+   * Atidaryta nuo. Formatas: 9:00, 09:00 arba 9.00.
+   */
+  startTime: string;
+  /**
+   * Atidaryta iki. Formatas: 12:00 arba 12.00.
+   */
+  endTime: string;
+  /**
+   * Neprivaloma pastaba (pvz. „tik šią savaitę").
+   */
+  note?: string | null;
+  createdBy?: (number | null) | User;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "audit-log".
+ */
+export interface AuditLog {
+  id: number;
+  user: number | User;
+  action: 'confirmed' | 'rejected' | 'cancelled' | 'rescheduled' | 'slot_blocked' | 'slot_unblocked';
+  booking?: (number | null) | Booking;
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "practitioner-schedules".
+ */
+export interface PractitionerSchedule {
   id: number;
   practitioner: number | Practitioner;
-  firstName?: string | null;
   /**
-   * Neskelbiama — viešai rodoma tik pirmoji raidė.
+   * Dienos, kuriomis galioja ši darbo juosta.
    */
-  surname?: string | null;
+  days: ('monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday')[];
   /**
-   * Neskelbiamas.
+   * Darbo pradžia. Formatas: 9:00, 09:00 arba 9.00.
    */
-  email?: string | null;
-  text?: string | null;
-  status: 'published' | 'removed' | 'erased';
-  consentAt?: string | null;
-  consentVersion?: string | null;
-  withdrawalTokenHash?: string | null;
-  removedAt?: string | null;
-  removedBy?: (number | null) | User;
-  removalReason?: ('fake' | 'spam' | 'offensive' | 'unlawful' | 'third_party_data' | 'author_withdrawal') | null;
-  removalNote?: string | null;
-  restoredAt?: string | null;
-  restoredBy?: (number | null) | User;
+  startTime: string;
+  /**
+   * Darbo pabaiga. Formatas: 17:00 arba 17.00.
+   */
+  endTime: string;
+  /**
+   * Neprivaloma pastaba (pvz. „trumpoji diena").
+   */
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "practitioner-time-off".
+ */
+export interface PractitionerTimeOff {
+  id: number;
+  practitioner: number | Practitioner;
+  startDate: string;
+  /**
+   * Palikus tuščią — tik pradžios diena. Laikų laukai turi būti tušti, kad galiotų kelioms dienoms.
+   */
+  endDate?: string | null;
+  /**
+   * Neprivaloma. Užpildžius — vienos dienos dalinis nedarbas (pvz. 12:00).
+   */
+  startTime?: string | null;
+  /**
+   * Neprivaloma. Pildoma kartu su „Nuo (laikas)".
+   */
+  endTime?: string | null;
+  /**
+   * Neprivaloma pastaba (pvz. „atostogos").
+   */
+  note?: string | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * Ieškokite pagal numerį arba gavėjo vardą. Kad matytumėte dar nepanaudotus kuponus, filtruokite pagal būseną „Galioja“.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "gift-vouchers".
+ */
+export interface GiftVoucher {
+  id: number;
+  /**
+   * Palikite tuščią – numeris bus suteiktas automatiškai. Jei kuponas jau parduotas anksčiau, įrašykite jo numerį, pvz., PD-2026-001.
+   */
+  number?: string | null;
+  status?: ('awaiting_payment' | 'active' | 'redeemed' | 'expired' | 'lapsed' | 'withdrawn') | null;
+  /**
+   * Svetainėje užsakyto kupono sumos po apmokėjimo keisti nebegalima.
+   */
+  amount: number;
+  /**
+   * Taip, kaip turi būti užrašyta ant kupono. Jei taisote jau išsiųstą kuponą, išsaugokite ir išsiųskite jį dar kartą.
+   */
+  recipientName?: string | null;
+  buyerName?: string | null;
+  /**
+   * Įrašius adresą naujam kuponui, kuponas šiuo adresu išsiunčiamas iš karto. Jei pirkėjas kuponą jau turi, įrašykite adresą vėliau.
+   */
+  buyerEmail?: string | null;
+  paymentMethod: 'transfer' | 'cash' | 'card';
+  /**
+   * Pagal šią datą nustatomi numerio metai.
+   */
+  orderedAt: string;
+  /**
+   * Palikite tuščią – bus įrašyta data iš Klinikos nustatymų.
+   */
+  validUntil?: string | null;
+  source?: ('online' | 'staff') | null;
+  paymentDueAt?: string | null;
+  paidAt?: string | null;
+  paidBy?: (number | null) | User;
+  couponSentAt?: string | null;
+  redeemedAt?: string | null;
+  redeemedBy?: (number | null) | User;
+  withdrawnAt?: string | null;
+  withdrawalName?: string | null;
+  withdrawalChannel?: ('online' | 'staff') | null;
+  withdrawnBy?: (number | null) | User;
+  refundDueAt?: string | null;
+  refundedAt?: string | null;
+  refundedBy?: (number | null) | User;
   updatedAt: string;
   createdAt: string;
 }
@@ -532,8 +640,20 @@ export interface PayloadLockedDocument {
         value: number | Practitioner;
       } | null)
     | ({
-        relationTo: 'reviews';
-        value: number | Review;
+        relationTo: 'practitioner-schedules';
+        value: number | PractitionerSchedule;
+      } | null)
+    | ({
+        relationTo: 'practitioner-time-off';
+        value: number | PractitionerTimeOff;
+      } | null)
+    | ({
+        relationTo: 'clients';
+        value: number | Client;
+      } | null)
+    | ({
+        relationTo: 'gift-vouchers';
+        value: number | GiftVoucher;
       } | null);
   globalSlug?: string | null;
   user: {
@@ -647,6 +767,7 @@ export interface ServicesSelect<T extends boolean = true> {
         id?: T;
       };
   optionsQuestion?: T;
+  category?: T;
   order?: T;
   description?: T;
   shortDescription?: T;
@@ -681,6 +802,8 @@ export interface BookingsSelect<T extends boolean = true> {
   serviceOption?: T;
   serviceOptionPrice?: T;
   serviceOptionDuration?: T;
+  practitioner?: T;
+  client?: T;
   date?: T;
   timeSlot?: T;
   endTime?: T;
@@ -704,6 +827,7 @@ export interface BookingsSelect<T extends boolean = true> {
  */
 export interface AvailabilityWindowsSelect<T extends boolean = true> {
   date?: T;
+  practitioner?: T;
   startTime?: T;
   endTime?: T;
   note?: T;
@@ -747,24 +871,71 @@ export interface PractitionersSelect<T extends boolean = true> {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "reviews_select".
+ * via the `definition` "practitioner-schedules_select".
  */
-export interface ReviewsSelect<T extends boolean = true> {
+export interface PractitionerSchedulesSelect<T extends boolean = true> {
   practitioner?: T;
-  firstName?: T;
-  surname?: T;
+  days?: T;
+  startTime?: T;
+  endTime?: T;
+  note?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "practitioner-time-off_select".
+ */
+export interface PractitionerTimeOffSelect<T extends boolean = true> {
+  practitioner?: T;
+  startDate?: T;
+  endDate?: T;
+  startTime?: T;
+  endTime?: T;
+  note?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "clients_select".
+ */
+export interface ClientsSelect<T extends boolean = true> {
+  name?: T;
+  phone?: T;
   email?: T;
-  text?: T;
+  createdBy?: T;
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "gift-vouchers_select".
+ */
+export interface GiftVouchersSelect<T extends boolean = true> {
+  number?: T;
   status?: T;
-  consentAt?: T;
-  consentVersion?: T;
-  withdrawalTokenHash?: T;
-  removedAt?: T;
-  removedBy?: T;
-  removalReason?: T;
-  removalNote?: T;
-  restoredAt?: T;
-  restoredBy?: T;
+  amount?: T;
+  recipientName?: T;
+  buyerName?: T;
+  buyerEmail?: T;
+  paymentMethod?: T;
+  orderedAt?: T;
+  validUntil?: T;
+  source?: T;
+  paymentDueAt?: T;
+  paidAt?: T;
+  paidBy?: T;
+  couponSentAt?: T;
+  redeemedAt?: T;
+  redeemedBy?: T;
+  withdrawnAt?: T;
+  withdrawalName?: T;
+  withdrawalChannel?: T;
+  withdrawnBy?: T;
+  refundDueAt?: T;
+  refundedAt?: T;
+  refundedBy?: T;
   updatedAt?: T;
   createdAt?: T;
 }

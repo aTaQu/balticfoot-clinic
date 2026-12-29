@@ -21,8 +21,13 @@ type WithOptions = { options?: ServiceOption[] | null }
 
 export const DEFAULT_OPTIONS_QUESTION = 'Kiek nagų reikia tvarkyti?'
 
-/** Where "Nežinau" leads: Pirminė podologo konsultacija. */
 export const CONSULTATION_SLUG = 'konsultacija'
+
+/** "Nežinau, kokios procedūros man reikia": the consultation, with extra time
+ *  reserved so the treatment can follow in the same visit. A service of its own,
+ *  so its price, time and text are edited in the admin. The booking form shows it
+ *  apart from the others; the price list and sitemap leave it out. */
+export const UNKNOWN_SERVICE_SLUG = 'nezinau-kokios-proceduros'
 
 export function serviceOptions(service: WithOptions | null | undefined): ServiceOption[] {
   return service?.options ?? []

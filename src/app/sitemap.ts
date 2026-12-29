@@ -7,6 +7,7 @@ import { SITE_URL } from '@/lib/constants'
 import { loadGiftVoucherOffer } from '@/lib/giftVoucherOrder'
 import { VOUCHER_ORDER_PATH } from '@/lib/giftVoucherRules'
 import { resolveProfile } from '@/lib/profile'
+import { UNKNOWN_SERVICE_SLUG } from '@/lib/serviceOptions'
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const payload = await getPayload({ config: configPromise })
@@ -15,7 +16,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     payload.find({
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       collection: 'services' as any,
-      where: { active: { equals: true } },
+      // "Nežinau" is a choice in the booking form, not a page to find.
+      where: { active: { equals: true }, slug: { not_equals: UNKNOWN_SERVICE_SLUG } },
       depth: 0,
       limit: 100,
     }),

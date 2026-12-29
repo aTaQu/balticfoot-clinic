@@ -1,7 +1,7 @@
 import path from 'path'
 import type { Payload } from 'payload'
 import { profiles } from '../profile'
-import { VILNIUS_RETIRED_SLUGS, VILNIUS_SERVICES } from '../services-catalog.vilnius'
+import { VILNIUS_SERVICES } from '../services-catalog.vilnius'
 
 /**
  * Vilnius seed — PODOTORIUM, real launch content.
@@ -19,9 +19,8 @@ import { VILNIUS_RETIRED_SLUGS, VILNIUS_SERVICES } from '../services-catalog.vil
  * replaces what the demo seed left behind, and nothing an admin changed:
  * - ClinicSettings: only while the phone is still the demo placeholder (proof
  *   nobody has edited the settings yet).
- * - Services: created from the price list only into an empty table, and
- *   never overwritten after that: the admin owns prices (see `seedServices`).
- *   Prices by nail count were added to them once (see `seedServiceOptions`).
+ * - Services: the price list is written once and never again: the admin owns
+ *   prices (see `applyPriceList`).
  * - Practitioners: Lilija is added; the two fictional demo practitioners are
  *   deactivated (not deleted — any test booking keeps its reference).
  */
@@ -169,129 +168,71 @@ async function seedGiftVoucherSettings(payload: Payload): Promise<void> {
 }
 
 /**
- * Services: the admin owns them. The seed never overwrites a row that exists,
- * so a price edited in /admin survives every deploy (it used to be reset to
- * the code's price on every boot).
+ * Services: the admin owns them, so this runs once and never again.
  *
- * 1. One-time backfill, while no service has an `order` yet (the live DB
- *    straight after the migration that added it): give the price-list services
- *    their table order, price, "nuo" and price note (the client's 2026-12-21
- *    price request), and deactivate the retired demo services. The price is
- *    written because the old seed reset her six admin edits on the boot of
- *    2026-12-21 16:26 UTC; the price list carries her values, so this puts them
- *    back. Names and durations are left as they are. Once any service has an
- *    order this step never runs again, so a price, order, note or reactivation
- *    the admin changes later sticks.
- * 2. An empty `services` table (a fresh DB) gets the whole price list. A table
- *    that has any service is never added to, so a service the admin deleted or
- *    re-slugged doesn't come back on the next boot.
+ * It writes the client's final price list (2026-12-29) while no service has a
+ * `category` yet: on a fresh DB, and on the live one straight after the migration
+ * that added the column. Services are matched by slug and updated in place, so
+ * bookings stay attached to them; the ones she added are created. Every price,
+ * time, name and place in the list is replaced; descriptions are left alone. In
+ * one transaction, so it is all or nothing.
  *
- * Long `description`s are left to admin editing (as in the shared catalog).
+ * Once a service has a category nothing here runs, so whatever the admin edits,
+ * deactivates or deletes later stays that way.
+ *
+ * It replaces the earlier one-time steps (order and notes of 2026-12-21, options
+ * of 2026-12-23), which are done on the live DB.
  */
-async function seedServices(payload: Payload): Promise<void> {
-  const ordered = await payload.count({
+export async function applyPriceList(payload: Payload): Promise<void> {
+  const done = await payload.count({
     collection: 'services',
-    where: { order: { exists: true } },
+    where: { category: { exists: true } },
   })
-  if (ordered.totalDocs === 0) {
-    let backfilled = 0
-    for (const [i, s] of VILNIUS_SERVICES.entries()) {
-      const res = await payload.update({
-        collection: 'services',
-        where: { slug: { equals: s.slug } },
-        data: {
-          order: i + 1,
-          price: s.price,
-          ...(s.priceFrom ? { priceFrom: true } : {}),
-          ...(s.priceNote ? { priceNote: s.priceNote } : {}),
-        },
-      })
-      backfilled += res.docs.length
-    }
-    const retired = await payload.update({
-      collection: 'services',
-      where: { slug: { in: VILNIUS_RETIRED_SLUGS }, active: { equals: true } },
-      data: { active: false },
-    })
-    if (backfilled > 0 || retired.docs.length > 0) {
-      payload.logger.info(
-        `Vilnius services backfilled: ${backfilled} ordered, ${retired.docs.length} retired`,
-      )
-    }
-  }
-
-  const any = await payload.count({ collection: 'services' })
-  if (any.totalDocs > 0) return
-
-  let created = 0
-  for (const [i, s] of VILNIUS_SERVICES.entries()) {
-    await payload.create({
-      collection: 'services',
-      data: {
-        name: s.name,
-        slug: s.slug,
-        price: s.price,
-        duration: s.duration,
-        priceFrom: s.priceFrom ?? false,
-        priceNote: s.priceNote,
-        options: s.options,
-        optionsQuestion: s.optionsQuestion,
-        order: i + 1,
-        icon: s.icon,
-        active: true,
-      },
-    })
-    created++
-  }
-  if (created > 0) payload.logger.info(`Vilnius services created: ${created}`)
-}
-
-/**
- * One-time: the client's prices and times by nail count (2026-12-23), for the
- * services that were already live. Runs only while no service has options, and
- * in one transaction, so it is all or nothing and an option the admin edits or
- * removes later stays that way (unless she removes every option of every
- * service). Replaces the notes that carried these prices until now; names,
- * order and all other services are left alone.
- */
-export async function seedServiceOptions(payload: Payload): Promise<void> {
-  const withOptions = await payload.count({
-    collection: 'services',
-    where: { 'options.label': { exists: true } },
-  })
-  if (withOptions.totalDocs > 0) return
+  if (done.totalDocs > 0) return
 
   const transactionID = await payload.db.beginTransaction()
   const req = transactionID ? { transactionID } : undefined
-  let updated = 0
+  let created = 0
   try {
-    for (const s of VILNIUS_SERVICES) {
-      if (!s.options) continue
-      const res = await payload.update({
+    for (const [i, { formerSlug, ...s }] of VILNIUS_SERVICES.entries()) {
+      const data = {
+        name: s.name,
+        slug: s.slug,
+        category: s.category ?? null,
+        order: i + 1,
+        price: s.price,
+        priceFrom: s.priceFrom ?? false,
+        priceTo: null,
+        priceNote: s.priceNote ?? null,
+        duration: s.duration,
+        durationTo: null,
+        options: s.options ?? [],
+        optionsQuestion: s.optionsQuestion ?? null,
+        active: true,
+        ...(s.shortDescription ? { shortDescription: s.shortDescription } : {}),
+      }
+      const existing = await payload.find({
         collection: 'services',
-        where: { slug: { equals: s.slug } },
-        data: {
-          options: s.options,
-          optionsQuestion: s.optionsQuestion ?? null,
-          price: s.price,
-          priceFrom: false,
-          priceTo: null,
-          priceNote: null,
-          duration: s.duration,
-          durationTo: null,
-        },
+        where: { slug: { in: formerSlug ? [s.slug, formerSlug] : [s.slug] } },
+        limit: 1,
+        depth: 0,
         req,
       })
-      // A bulk update reports a failed row instead of throwing.
-      if (res.errors.length > 0) throw new Error(`${s.slug}: ${res.errors[0].message}`)
-      updated += res.docs.length
+      if (existing.docs.length > 0) {
+        await payload.update({ collection: 'services', id: existing.docs[0].id, data, req })
+      } else {
+        await payload.create({ collection: 'services', data: { ...data, icon: s.icon }, req })
+        created++
+      }
     }
     if (transactionID) await payload.db.commitTransaction(transactionID)
   } catch (err) {
     if (transactionID) await payload.db.rollbackTransaction(transactionID)
     throw err
   }
-  if (updated > 0) payload.logger.info(`Vilnius service options added to ${updated} services`)
+  payload.logger.info(
+    `Vilnius price list applied: ${VILNIUS_SERVICES.length} services, ${created} of them new`,
+  )
 }
 
 /** Lilija + her weekly schedule; the demo practitioners deactivated. */
@@ -393,8 +334,7 @@ export async function vilniusSeed(payload: Payload): Promise<void> {
 
   await seedClinicSettings(payload)
   await seedGiftVoucherSettings(payload)
-  await seedServices(payload)
-  await seedServiceOptions(payload)
+  await applyPriceList(payload)
 
   // The photo upload goes to R2 on the live deploy. A failure there must not
   // crash-loop the site on boot; the step is idempotent, so the next boot

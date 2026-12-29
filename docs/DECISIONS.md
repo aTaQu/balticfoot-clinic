@@ -759,3 +759,16 @@ PR #36 was built before gift vouchers, the Payload upgrade and pricing by nail c
 - **The message uses `brandName` and a short date** to stay within two billed segments (134 characters); a test guards it. The default sender is `PODOTORIUM`.
 - **The link does nothing once the visit has started**, so an old SMS can't cancel a past booking.
 - **The migration is now `20261228_120000`**, so it still runs last. Same two nullable columns.
+
+## Vilnius final price list, and what a booking keeps — implemented 2026-12-29
+
+The client's final price list, with four services or options added, new times and her section headings. It replaces the lists of 2026-12-21 and 2026-12-23, including the open questions left from the second.
+
+- **A booking keeps the length it was made with, on both clinics.** The end time used to be worked out again from the service's current duration on every save, so confirming an old booking after a duration change would have resized it. Now only a new service, option or duration override does that.
+- **Written to the live services once** (`applyPriceList`), while no service has a `category`. Services are updated in place, so their bookings stay attached. It replaces the two earlier one-time steps, which are done on the live DB. After it the admin owns everything again.
+- **`services.category`** is the heading a service is listed under (nullable, hidden on Šiauliai). Her sections 2–7 are one service each and act as their own heading.
+- **Warts stay one service with two options**, so the old link opens the choice between one and several.
+- **"Nežinau, kokios procedūros man reikia" is a service of its own**: the consultation's price, 60 minutes reserved. Rejected an override on the consultation, which staff could not have told apart in the calendar. The price list and sitemap leave it out.
+- **One slug renamed**, `iaugusio-nago-gydymas` → `iaugusio-nago-tvarkymas`. The old addresses answer 301. Matched by host in `next.config.ts`, because redirects are fixed at build time, when the clinic isn't known, and Šiauliai keeps the old slug.
+- **No notes field in the Vilnius form** (client): what patients write about their feet is health data. Photo upload was left out for the same reason. Today's `media` is publicly readable, so uploads would need private storage first.
+- **Migration `20261229_120000.ts`** adds only the nullable column.

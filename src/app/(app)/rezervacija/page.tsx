@@ -99,6 +99,7 @@ export default async function RezervacijaPage({ searchParams }: Props) {
           preselectedSlug={serviceSlug ?? null}
           phone={settings.phone}
           practitionerId={practitionerId}
+          askNotes={profile.key !== 'vilnius'}
           // Only clinics with their own brand pass a label (Šiauliai keeps the
           // wizard's default and its props stay exactly as before).
           {...(clinicLabel ? { clinicLabel } : {})}

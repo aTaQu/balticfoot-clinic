@@ -10,8 +10,7 @@
 // Šiauliai only: priceVeneta 70 on price 50 → Veneta "70 €", Lina "50 €".
 // Duration:
 //   duration 30                    → "30 min"
-//   duration 60, durationTo 120    → "1–2 h"
-//   duration 30, durationTo 60     → "30 min – 1 h"
+//   duration 60, durationTo 120    → "60–120 min"
 
 // A service with options (`serviceOptions.ts`) shows its cheapest one, "nuo 50 €",
 // and each option then has its own amount, note and duration.
@@ -85,24 +84,13 @@ export function formatPriceText(s: PriceFields & { priceVeneta?: number | null }
   return split ? `Pas Venetą – ${split.veneta} / Pas Liną – ${split.lina}` : inline(s)
 }
 
-function minutes(m: number): string {
-  if (m < 60) return `${m} min`
-  const h = Math.floor(m / 60)
-  const rest = m % 60
-  return rest === 0 ? `${h} h` : `${h} h ${rest} min`
+/** Always in minutes, as the client writes them: "90 min", not "1 h 30 min". */
+function minuteRange(from: number, to: number): string {
+  return from < to ? `${from}–${to} min` : `${to} min`
 }
 
 export function formatDurationLabel(duration: number, durationTo?: number | null): string {
-  const to = upper(duration, durationTo)
-  if (to === null) return minutes(duration)
-  if (to < 60) return `${duration}–${to} min`
-  if (duration % 60 === 0 && to % 60 === 0) return `${duration / 60}–${to / 60} h`
-  return `${minutes(duration)} – ${minutes(to)}`
-}
-
-/** Always in minutes, as the client writes them: "60–80 min", not "1 h – 1 h 20 min". */
-function minuteRange(from: number, to: number): string {
-  return from < to ? `${from}–${to} min` : `${to} min`
+  return minuteRange(duration, upper(duration, durationTo) ?? duration)
 }
 
 /** "30–50 min": the shown range, whose upper end is what gets reserved. */
