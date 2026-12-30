@@ -2,6 +2,7 @@ import path from 'path'
 import type { Payload } from 'payload'
 import { profiles } from '../profile'
 import { VILNIUS_SERVICES } from '../services-catalog.vilnius'
+import { seedPassword } from './seedPassword'
 
 /**
  * Vilnius seed — PODOTORIUM, real launch content.
@@ -315,9 +316,8 @@ async function seedPractitioners(payload: Payload): Promise<void> {
 
 export async function vilniusSeed(payload: Payload): Promise<void> {
   // ── Seed admin user ───────────────────────────────────────────────────────
-  // The owner-requested Vilnius admin login. Password from env (never
-  // hardcoded), matching the Šiauliai seed pattern; default is a throwaway the
-  // owner changes in /admin on first login.
+  // The owner-requested Vilnius admin login. Password from env, required in
+  // production (see `seedPassword`).
   const existingUsers = await payload.find({ collection: 'users', limit: 1 })
   if (existingUsers.totalDocs === 0) {
     await payload.create({
@@ -325,7 +325,7 @@ export async function vilniusSeed(payload: Payload): Promise<void> {
       data: {
         name: 'Baltic Foot',
         email: 'balticfoot@gmail.com',
-        password: process.env.SEED_VILNIUS_ADMIN_PASSWORD || 'ChangeMe123!',
+        password: seedPassword('SEED_VILNIUS_ADMIN_PASSWORD'),
         role: 'admin',
       },
     })

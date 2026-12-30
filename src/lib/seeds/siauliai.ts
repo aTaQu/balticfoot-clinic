@@ -1,5 +1,6 @@
 import path from 'path'
 import type { Payload } from 'payload'
+import { seedPassword } from './seedPassword'
 import { seedServiceCatalog } from './service-catalog'
 
 /**
@@ -131,12 +132,16 @@ export async function siauliaiSeed(payload: Payload): Promise<void> {
   // ── Seed admin users ──────────────────────────────────────────────────────
   const existingUsers = await payload.find({ collection: 'users', limit: 1 })
   if (existingUsers.totalDocs === 0) {
+    // Both before the first create: one login alone would stop the next boot
+    // from seeding the other.
+    const venetaPassword = seedPassword('SEED_VENETA_PASSWORD')
+    const linaPassword = seedPassword('SEED_LINA_PASSWORD')
     await payload.create({
       collection: 'users',
       data: {
         name: 'Veneta Liaudanskienė',
         email: 'veneta@podologija-siauliai.lt',
-        password: process.env.SEED_VENETA_PASSWORD || 'ChangeMe123!',
+        password: venetaPassword,
         role: 'admin',
       },
     })
@@ -145,7 +150,7 @@ export async function siauliaiSeed(payload: Payload): Promise<void> {
       data: {
         name: 'Lina',
         email: 'lina@podologija-siauliai.lt',
-        password: process.env.SEED_LINA_PASSWORD || 'ChangeMe123!',
+        password: linaPassword,
         role: 'admin',
       },
     })

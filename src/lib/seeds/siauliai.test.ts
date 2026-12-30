@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, afterAll } from 'vitest'
+import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import { getPayload, type Payload } from 'payload'
 import configPromise from '@payload-config'
 import { siauliaiSeed, SIAULIAI_SPECIALISTS } from './siauliai'
@@ -131,5 +131,19 @@ describe('siauliaiSeed — specialists', () => {
     const after = (await findPractitioners(lina.name)).docs[0]
     expect(after.id).toBe(row.id)
     expect(after.user).toBe(user.docs[0].id)
+  })
+
+  // The live clinic: its logins exist, so its boot must not need the variables.
+  it('needs no seed passwords in production once logins exist', async () => {
+    vi.stubEnv('NODE_ENV', 'production')
+    vi.stubEnv('SEED_VENETA_PASSWORD', undefined)
+    vi.stubEnv('SEED_LINA_PASSWORD', undefined)
+    try {
+      const before = await payload.count({ collection: 'users' })
+      await siauliaiSeed(payload)
+      expect(await payload.count({ collection: 'users' })).toEqual(before)
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 })

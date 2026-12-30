@@ -772,3 +772,13 @@ The client's final price list, with four services or options added, new times an
 - **One slug renamed**, `iaugusio-nago-gydymas` → `iaugusio-nago-tvarkymas`. The old addresses answer 301. Matched by host in `next.config.ts`, because redirects are fixed at build time, when the clinic isn't known, and Šiauliai keeps the old slug.
 - **No notes field in the Vilnius form** (client): what patients write about their feet is health data. Photo upload was left out for the same reason. Today's `media` is publicly readable, so uploads would need private storage first.
 - **Migration `20261229_120000.ts`** adds only the nullable column.
+
+## Seed passwords have no default in production — implemented 2026-12-30
+
+The repo is public, so a seed password must never have a default that works in production. Every value now comes from the environment.
+
+- **`src/lib/seeds/seedPassword.ts` throws in production when the variable is missing**, for both clinics. Migrations still run and the server starts, but every page answers 500 and the log names the variable. Development and tests keep a local default.
+- **Checked only while the users table is empty**, so the live clinics, which have their logins, boot without these variables as before.
+- **The Šiauliai seed reads both passwords before it creates either login.** With one missing, the first login would be saved and the next boot would skip the second.
+- **`docker-compose.yml` takes the values from `.env`** (git-ignored, now also kept out of the Docker build) and refuses to start without them. `.env.example` leaves them empty, so copying it unedited doesn't work either.
+- **The dev container is pinned to Ubuntu 24.04.** The floating `base:ubuntu` tag moved to 26.04, which has no `postgresql-16`, so a new container failed during setup.

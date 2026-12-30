@@ -25,8 +25,8 @@ services:
     environment:
       DATABASE_URI: postgresql://payload:payload@db:5432/podologija
       PAYLOAD_SECRET: local-dev-secret-change-in-production
-      SEED_VENETA_PASSWORD: Veneta2024!
-      SEED_LINA_PASSWORD: Lina2024!
+      SEED_VENETA_PASSWORD: ${SEED_VENETA_PASSWORD:?set it in .env, see .env.example}
+      SEED_LINA_PASSWORD: ${SEED_LINA_PASSWORD:?set it in .env, see .env.example}
       NODE_ENV: production
       PORT: 3000
       HOSTNAME: "0.0.0.0"
